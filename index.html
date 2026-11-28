@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Operasional Kitchen — Scooter Coffee (Versi Web Gratis)</title>
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon-192.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, .tally-tap {
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.75; }
+    }
+    .low-stock-pulse {
+      animation: pulseSoft 2s infinite ease-in-out;
+    }
+    @media print {
+      body { background: #ffffff !important; color: #000000 !important; }
+      .no-print { display: none !important; }
+      table { width: 100% !important; border-collapse: collapse !important; font-size: 11px !important; }
+      th, td { border: 1px solid #000000 !important; padding: 4px 6px !important; }
+    }
+  </style>
+</head>
+<body class="pb-28 md:pb-24">
+
+  <!-- Toast -->
+  <div id="toast" class="no-print fixed top-4 right-4 z-50 hidden">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-start gap-2.5 border border-slate-700 max-w-sm">
+      <span id="toast-icon" class="text-emerald-400 font-black text-base leading-none mt-0.5">✓</span>
+      <div id="toast-msg" class="text-xs sm:text-sm font-medium leading-snug"></div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirm-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-950/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <h3 id="confirm-title" class="text-lg font-extrabold text-slate-900 mb-1.5">Konfirmasi</h3>
+      <p id="confirm-desc" class="text-sm text-slate-600 mb-6"></p>
+      <div class="flex justify-end gap-2.5">
+        <button id="confirm-cancel" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">Batal</button>
+        <button id="confirm-ok" type="button" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm">Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Menu / Stock Modal -->
+  <div id="add-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-950/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <h3 id="add-modal-title" class="text-lg font-extrabold text-slate-900 mb-1">Tambah Item Baru</h3>
+      <p class="text-xs text-slate-500 mb-4">Tersimpan otomatis di browser perangkat Anda (Gratis, tanpa server).</p>
+      <div class="space-y-3 mb-5">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nama Item</label>
+          <input id="add-item-name" type="text" placeholder="Ketik nama item..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+        </div>
+        <div id="add-stock-extra" class="hidden grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Satuan</label>
+            <select id="add-stock-unit" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold bg-white">
+              <option value="porsi">porsi</option>
+              <option value="pcs">pcs</option>
+              <option value="kg">kg</option>
+              <option value="gram">gram</option>
+              <option value="pack">pack</option>
+              <option value="butir">butir</option>
+              <option value="liter">liter</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Limit Min</label>
+            <input id="add-stock-limit" type="number" min="0" value="6"
+              class="w-full px-3 py-2.5 rounded-xl border border-rose-300 text-sm font-black text-rose-800" />
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2.5">
+        <button id="add-modal-cancel" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">Batal</button>
+        <button id="add-modal-save" type="button" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm">+ Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Wrapper -->
+  <div class="max-w-6xl mx-auto px-2.5 sm:px-6 pt-3 sm:pt-6">
+
+    <!-- Header -->
+    <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 mb-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-200 pb-4">
+        <div>
+          <div class="no-print inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-extrabold uppercase mb-1.5">
+            <span>🌐</span> <span>SCOOTER COFFEE &bull; WEB OPERASIONAL GRATIS</span>
+          </div>
+          <h1 id="page-title" class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+            LIST MENU KELUAR KITCHEN
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">
+            Jl. H. Hoesin Saad, Bungo Barat, Kec. Ps. Muara Bungo, Kabupaten Bungo
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-2 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2">
+            <label for="op-date" class="text-xs font-bold text-slate-600 uppercase">Tanggal:</label>
+            <input type="date" id="op-date" class="bg-transparent text-xs sm:text-sm font-extrabold text-slate-900 focus:outline-none cursor-pointer" />
+          </div>
+          <span class="no-print text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
+            ● Auto-Save Lokal
+          </span>
+        </div>
+      </div>
+
+      <!-- 3 Tabs -->
+      <nav class="no-print pt-4 grid grid-cols-3 gap-2">
+        <button id="tab-menu" type="button" onclick="switchTab('menu')"
+          class="py-3 px-2 sm:px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 bg-slate-900 text-white shadow-sm">
+          <span>📋</span>
+          <span class="truncate">1. List Menu Keluar</span>
+          <span id="badge-menu" class="px-2 py-0.5 rounded-full text-xs bg-amber-400 text-slate-950 font-black">0</span>
+        </button>
+
+        <button id="tab-stock" type="button" onclick="switchTab('stock')"
+          class="py-3 px-2 sm:px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 text-slate-600 hover:bg-slate-100">
+          <span>📦</span>
+          <span class="truncate">2. Stock Opname</span>
+          <span id="badge-low" class="px-2 py-0.5 rounded-full text-xs bg-rose-100 text-rose-700 font-black">0</span>
+        </button>
+
+        <button id="tab-order" type="button" onclick="switchTab('order')"
+          class="py-3 px-2 sm:px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 text-slate-600 hover:bg-slate-100">
+          <span>🛒</span>
+          <span class="truncate">3. Order Supplier</span>
+          <span id="badge-order" class="px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-900 font-black">0</span>
+        </button>
+      </nav>
+
+      <!-- Search, Filter & Master Actions -->
+      <div class="no-print pt-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+          <input id="search-box" type="text" placeholder="Cari nama item..."
+            oninput="onSearchChange(this.value)"
+            class="w-full max-w-md px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+          <label class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer">
+            <input id="filter-check" type="checkbox" onchange="onFilterChange(this.checked)" class="w-4 h-4 rounded text-amber-600" />
+            <span id="filter-text">Hanya yang terjual (&gt;0)</span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openAddItemModal()"
+            class="px-3.5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs sm:text-sm shadow-2xs">
+            + Tambah Item
+          </button>
+          <button type="button" onclick="loadSampleForCurrentTab()"
+            class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm shadow-2xs">
+            Muat Contoh (13 Nov 2026)
+          </button>
+          <button type="button" onclick="resetCurrentTab()"
+            class="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs sm:text-sm">
+            Reset Hari Ini
+          </button>
+        </div>
+      </div>
+
+      <!-- Export & 3-in-1 Combined Image Bar -->
+      <div class="no-print mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <p id="helper-note" class="text-xs text-slate-500">
+          💡 <strong>Gratis:</strong> Data tersimpan di browser Anda. Bisa export 1 gambar gabungan 3 bagian sekaligus.
+        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="exportCombinedThreeInOneImage()"
+            class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm shadow-2xs">
+            📸 Export Gabungan 3 Bagian (PNG)
+          </button>
+          <button type="button" onclick="copyWhatsAppCurrent()"
+            class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-2xs">
+            📲 Salin WA
+          </button>
+          <button type="button" onclick="exportCsvAll()"
+            class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-2xs">
+            📊 Export CSV
+          </button>
+          <button type="button" onclick="window.print()"
+            class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold text-xs sm:text-sm">
+            🖨️ Cetak
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- VIEW 1: LIST MENU KELUAR -->
+    <section id="view-menu" class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-800 text-white text-xs sm:text-sm uppercase">
+              <th class="py-3 px-2 border-r border-slate-700 text-center w-11">No</th>
+              <th class="py-3 px-3 border-r border-slate-700">Nama Menu</th>
+              <th class="py-3 px-2 border-r border-slate-700 text-center min-w-[175px]">Pagi (07.30)</th>
+              <th class="py-3 px-2 border-r border-slate-700 text-center min-w-[175px]">Sore (15.30)</th>
+              <th class="py-3 px-2 text-center w-20 bg-slate-900">Total</th>
+            </tr>
+          </thead>
+          <tbody id="menu-tbody" class="divide-y divide-slate-200 text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- VIEW 2: STOCK OPNAME (TANPA KOLOM REJECT & TERPAKAI) -->
+    <section id="view-stock" class="hidden space-y-3.5">
+      <div id="low-stock-banner" class="rounded-2xl border p-4 bg-emerald-50 border-emerald-200 text-emerald-950">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div id="low-stock-title" class="text-sm sm:text-base font-black">Semua Stock Opname Aman</div>
+            <p id="low-stock-desc" class="text-xs text-slate-700 mt-0.5">Jika <strong>Stock Sisa &le; Limit Min</strong>, badge <strong>STOK MENIPIS</strong> akan muncul.</p>
+          </div>
+          <div class="no-print flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5">
+            <label for="bulk-limit" class="text-xs font-bold text-slate-700">Limit Semua:</label>
+            <input id="bulk-limit" type="number" min="0" value="6" class="w-14 px-2 py-1 rounded border border-rose-300 text-center text-xs font-black text-rose-800" />
+            <button type="button" onclick="applyBulkLimit()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold">Terapkan</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-800 text-white text-xs uppercase">
+                <th class="py-3 px-2 border-r border-slate-700 text-center w-10">No</th>
+                <th class="py-3 px-3 border-r border-slate-700">Nama Stock</th>
+                <th class="py-3 px-2 border-r border-slate-700 text-center w-24">Stock Awal</th>
+                <th class="py-3 px-2 border-r border-slate-700 text-center w-24">Tambahan</th>
+                <th class="py-3 px-2 border-r border-slate-700 text-center w-24 bg-slate-700">Tersedia</th>
+                <th class="py-3 px-2 border-r border-slate-700 text-center w-24">Stock Sisa</th>
+                <th class="py-3 px-2 border-r border-slate-700 text-center w-20 bg-rose-950/70">Limit Min</th>
+                <th class="py-3 px-2 text-center min-w-[140px]">Status Stok</th>
+              </tr>
+            </thead>
+            <tbody id="stock-tbody" class="divide-y divide-slate-200 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: LIST ORDER PER SUPPLIER (NAMA SUPPLIER BISA DIEDIT + VARIASI SATUAN) -->
+    <section id="view-order" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-300 p-4 space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-black text-slate-900">LIST BARANG ORDER PER SUPPLIER</h2>
+            <p class="text-xs text-slate-500">Nama supplier bisa diedit langsung dan jumlah mendukung variasi satuan (pcs, kg, gram, pack, dll).</p>
+          </div>
+          <div class="no-print flex flex-wrap items-center gap-2">
+            <button type="button" onclick="addSupplierQuick()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold text-xs">+ Supplier Baru</button>
+            <button type="button" onclick="pullLowStockToOrder()" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs">⚠️ Tarik Stok Menipis</button>
+          </div>
+        </div>
+
+        <div id="supplier-pills" class="no-print flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100"></div>
+
+        <div class="no-print grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-slate-100">
+          <div class="sm:col-span-3">
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Supplier</label>
+            <select id="ord-sup" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold"></select>
+          </div>
+          <div class="sm:col-span-4">
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nama Barang</label>
+            <input id="ord-name" type="text" placeholder="Contoh: Ayam potong / Gula pasir..."
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm font-medium" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Jumlah</label>
+            <input id="ord-qty" type="number" min="0.1" step="any" value="1"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-center text-xs sm:text-sm font-extrabold" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Satuan</label>
+            <select id="ord-unit" onchange="toggleCustomUnitInput(this.value, 'ord-unit-custom')"
+              class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold">
+              <option value="pcs">pcs</option>
+              <option value="kg">kg</option>
+              <option value="gram">gram</option>
+              <option value="pack">pack</option>
+              <option value="porsi">porsi</option>
+              <option value="butir">butir</option>
+              <option value="liter">liter</option>
+              <option value="ikat">ikat</option>
+              <option value="botol">botol</option>
+              <option value="box">box</option>
+              <option value="lainnya">Lainnya...</option>
+            </select>
+            <input id="ord-unit-custom" type="text" placeholder="Satuan lain..." class="hidden mt-1 w-full px-2 py-1 rounded-lg border border-amber-400 text-xs font-bold" />
+          </div>
+          <div class="sm:col-span-1 flex items-end">
+            <button type="button" onclick="addOrderRow()" class="w-full py-2 px-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs sm:text-sm">+ Add</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="order-cards" class="space-y-4"></div>
+    </section>
+
+  </div>
+
+  <!-- Offscreen Compact Container for 3-in-1 Combined Image Export -->
+  <div id="export-3in1-staging" style="position:fixed; left:-99999px; top:0; width:820px; background:#ffffff; z-index:-1;"></div>
+
+  <!-- Sticky Footer -->
+  <div class="no-print fixed bottom-0 left-0 right-0 z-30 bg-slate-900 text-white border-t-2 border-amber-500 shadow-2xl">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+      <div class="text-xs sm:text-sm font-black uppercase text-amber-400">
+        SCOOTER COFFEE &bull; <span id="footer-mode-label">MENU KELUAR</span>
+      </div>
+      <div class="flex items-center gap-4 sm:gap-7">
+        <div class="text-center">
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Total Pagi</div>
+          <div id="f-pagi" class="text-base sm:text-lg font-black text-sky-400">0</div>
+        </div>
+        <div class="text-center">
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Total Sore</div>
+          <div id="f-sore" class="text-base sm:text-lg font-black text-amber-400">0</div>
+        </div>
+        <div class="text-center bg-emerald-600/25 border border-emerald-500/40 px-3 py-1 rounded-xl">
+          <div class="text-[10px] text-emerald-300 uppercase font-bold">Grand Total</div>
+          <div id="f-grand" class="text-base sm:text-xl font-black text-emerald-400">0</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_DATE = "2026-11-13";
+    const KEYS = {
+      MENUS: "sc_free_menus_v1",
+      STOCK: "sc_free_stock_v1",
+      SUPPLIERS: "sc_free_suppliers_v1",
+      DAY_PREFIX: "sc_free_day_v1_"
+    };
+
+    const INIT_MENUS = [
+      "Ayam cabe ijo", "Ayam bakar madu", "Ayam lindas", "Chicken katsu", "Chicken fillet",
+      "Ayam lada hitam", "Nasi ayam suwir", "Nasi goreng scooter", "Nasi goreng ayam",
+      "Nasi goreng seafood", "Nasi goreng daging", "Indomie goreng", "Indomie rebus",
+      "Curry milk chesse", "Mie kuah asian", "Mie kuah asian seafood", "Signature mie goreng",
+      "Signature mie goreng daging", "Signature mie goreng seafood", "Kwetiaw spesial kuah",
+      "Kwetiaw spesial seafood", "Kwetiaw goreng", "Kwetiaw seafood", "Kwetiaw daging",
+      "Soto nusantara", "Tomyum seafood", "Spaghetti carbonara", "Spaghetti aglio olo",
+      "Spaghetti bolognese", "Platter skut", "Mix platter", "Crispy enoki sauce",
+      "Chicken finger", "Roti panggang", "Pisang panggang", "Kentang goreng",
+      "Chicken wings", "Chicken wings blackpaper", "Spicy chicken wings", "Kebab twister",
+      "Kebab sosis", "Kebab telur", "Kebab smoke beef", "Nugget", "Sosis",
+      "Nasi telur", "Minas", "Mie abah", "Martabak mie", "Beef blackpaper scramble eeg"
+    ];
+
+    const SAMPLE_MENUS_13_NOV = {
+      "Ayam cabe ijo": { pagi: 4, sore: 5 },
+      "Ayam bakar madu": { pagi: 3, sore: 0 },
+      "Ayam lindas": { pagi: 2, sore: 0 },
+      "Chicken katsu": { pagi: 0, sore: 3 },
+      "Chicken fillet": { pagi: 0, sore: 2 },
+      "Nasi ayam suwir": { pagi: 3, sore: 3 },
+      "Nasi goreng scooter": { pagi: 4, sore: 3 },
+      "Nasi goreng ayam": { pagi: 3, sore: 2 },
+      "Nasi goreng seafood": { pagi: 0, sore: 4 },
+      "Nasi goreng daging": { pagi: 0, sore: 2 },
+      "Indomie goreng": { pagi: 2, sore: 5 },
+      "Indomie rebus": { pagi: 0, sore: 3 },
+      "Curry milk chesse": { pagi: 0, sore: 2 },
+      "Signature mie goreng daging": { pagi: 0, sore: 1 },
+      "Kwetiaw goreng": { pagi: 0, sore: 1 },
+      "Kwetiaw seafood": { pagi: 1, sore: 1 },
+      "Kwetiaw daging": { pagi: 1, sore: 0 },
+      "Soto nusantara": { pagi: 1, sore: 2 },
+      "Spaghetti carbonara": { pagi: 0, sore: 2 },
+      "Platter skut": { pagi: 1, sore: 2 },
+      "Mix platter": { pagi: 2, sore: 7 },
+      "Crispy enoki sauce": { pagi: 1, sore: 1 },
+      "Roti panggang": { pagi: 4, sore: 5 },
+      "Pisang panggang": { pagi: 5, sore: 2 },
+      "Kentang goreng": { pagi: 0, sore: 1 },
+      "Chicken wings": { pagi: 0, sore: 2 },
+      "Chicken wings blackpaper": { pagi: 1, sore: 0 },
+      "Kebab twister": { pagi: 0, sore: 4 },
+      "Kebab smoke beef": { pagi: 1, sore: 4 },
+      "Nasi telur": { pagi: 3, sore: 0 },
+      "Minas": { pagi: 3, sore: 0 },
+      "Mie abah": { pagi: 1, sore: 3 },
+      "Beef blackpaper scramble eeg": { pagi: 0, sore: 2 }
+    };
+
+    const INIT_STOCK = [
+      { id: "s1", name: "ayam ijo", unit: "porsi", limitMin: 10 },
+      { id: "s2", name: "ayam bakar", unit: "porsi", limitMin: 15 },
+      { id: "s3", name: "ayam fillet", unit: "porsi", limitMin: 10 },
+      { id: "s4", name: "ayam lindas", unit: "porsi", limitMin: 10 },
+      { id: "s5", name: "ayam suwir", unit: "porsi", limitMin: 10 },
+      { id: "s6", name: "ayam kebab", unit: "porsi", limitMin: 8 },
+      { id: "s7", name: "ayam soto", unit: "porsi", limitMin: 6 },
+      { id: "s8", name: "chicken wings", unit: "porsi", limitMin: 6 },
+      { id: "s9", name: "daging kebab", unit: "porsi", limitMin: 8 },
+      { id: "s10", name: "daging rice bowl", unit: "porsi", limitMin: 6 },
+      { id: "s11", name: "kondimen seafood", unit: "porsi", limitMin: 6 },
+      { id: "s12", name: "mix platter", unit: "porsi", limitMin: 10 },
+      { id: "s13", name: "sosis", unit: "pack", limitMin: 5 },
+      { id: "s14", name: "kentang", unit: "pack", limitMin: 6 },
+      { id: "s15", name: "nugget", unit: "pack", limitMin: 6 },
+      { id: "s16", name: "saus bolognese", unit: "porsi", limitMin: 5 },
+      { id: "s17", name: "kuah tomyum", unit: "porsi", limitMin: 6 },
+      { id: "s18", name: "kuah soto", unit: "porsi", limitMin: 6 },
+      { id: "s19", name: "kuah asian", unit: "porsi", limitMin: 6 },
+      { id: "s20", name: "spaghetti", unit: "porsi", limitMin: 5 },
+      { id: "s21", name: "kwetiau", unit: "porsi", limitMin: 6 },
+      { id: "s22", name: "mie telur", unit: "pcs", limitMin: 5 },
+      { id: "s23", name: "bihun", unit: "pcs", limitMin: 5 },
+      { id: "s24", name: "enoki", unit: "pack", limitMin: 5 },
+      { id: "s25", name: "sambal lindas", unit: "porsi", limitMin: 5 },
+      { id: "s26", name: "mie goreng", unit: "pcs", limitMin: 10 },
+      { id: "s27", name: "mie rebus", unit: "pcs", limitMin: 15 },
+      { id: "s28", name: "telur", unit: "butir", limitMin: 20 }
+    ];
+
+    const SAMPLE_STOCK_13_NOV = {
+      s1: { awal: 35, tambahan: 0, sisa: 26 },
+      s2: { awal: 81, tambahan: 0, sisa: 78 },
+      s3: { awal: 48, tambahan: 0, sisa: 36 },
+      s4: { awal: 33, tambahan: 0, sisa: 31 },
+      s5: { awal: 44, tambahan: 0, sisa: 39 },
+      s6: { awal: 26, tambahan: 0, sisa: 6 },
+      s7: { awal: 9, tambahan: 0, sisa: 6 },
+      s8: { awal: 16, tambahan: 0, sisa: 10 },
+      s9: { awal: 32, tambahan: 0, sisa: 23 },
+      s10: { awal: 15, tambahan: 0, sisa: 13 },
+      s11: { awal: 11, tambahan: 0, sisa: 5 },
+      s12: { awal: 52, tambahan: 0, sisa: 38 },
+      s13: { awal: 5, tambahan: 0, sisa: 5 },
+      s14: { awal: 17, tambahan: 0, sisa: 16 },
+      s15: { awal: 15, tambahan: 0, sisa: 15 },
+      s16: { awal: 6, tambahan: 0, sisa: 6 },
+      s17: { awal: 22, tambahan: 0, sisa: 22 },
+      s18: { awal: 19, tambahan: 0, sisa: 16 },
+      s19: { awal: 19, tambahan: 0, sisa: 17 },
+      s20: { awal: 3, tambahan: 0, sisa: 1 },
+      s21: { awal: 8, tambahan: 13, sisa: 11 },
+      s22: { awal: 4, tambahan: 0, sisa: 1 },
+      s23: { awal: 11, tambahan: 0, sisa: 8 },
+      s24: { awal: 9, tambahan: 0, sisa: 7 },
+      s25: { awal: 7, tambahan: 0, sisa: 3 },
+      s26: { awal: 24, tambahan: 0, sisa: 13 },
+      s27: { awal: 70, tambahan: 0, sisa: 51 },
+      s28: { awal: 39, tambahan: 60, sisa: 41 }
+    };
+
+    const INIT_SUPPLIERS = [
+      "Supplier Ayam & Daging",
+      "Supplier Frozen & Snack",
+      "Supplier Sayur & Bahan Kering",
+      "Supplier Umum"
+    ];
+
+    const UNIT_PRESETS = ["pcs", "kg", "gram", "pack", "porsi", "butir", "liter", "ikat", "botol", "box"];
+
+    let activeTab = "menu";
+    let currentDate = DEFAULT_DATE;
+    let menus = [];
+    let stockMaster = [];
+    let suppliers = [];
+    let selectedSupFilter = "ALL";
+    let dayState = { menuCounts: {}, stockEntries: {}, orders: [] };
+    let searchText = "";
+    let onlyFilter = false;
+    let confirmCallback = null;
+
+    function init() {
+      try {
+        menus = JSON.parse(localStorage.getItem(KEYS.MENUS)) || [...INIT_MENUS];
+      } catch (e) { menus = [...INIT_MENUS]; }
+      try {
+        stockMaster = JSON.parse(localStorage.getItem(KEYS.STOCK)) || JSON.parse(JSON.stringify(INIT_STOCK));
+      } catch (e) { stockMaster = JSON.parse(JSON.stringify(INIT_STOCK)); }
+      try {
+        suppliers = JSON.parse(localStorage.getItem(KEYS.SUPPLIERS)) || [...INIT_SUPPLIERS];
+      } catch (e) { suppliers = [...INIT_SUPPLIERS]; }
+
+      const dateInput = document.getElementById("op-date");
+      dateInput.value = currentDate;
+      dateInput.addEventListener("change", (e) => {
+        if (!e.target.value) return;
+        loadDay(e.target.value);
+        renderAll();
+      });
+
+      document.getElementById("confirm-cancel").onclick = () => {
+        document.getElementById("confirm-modal").classList.add("hidden");
+        confirmCallback = null;
+      };
+      document.getElementById("confirm-ok").onclick = () => {
+        document.getElementById("confirm-modal").classList.add("hidden");
+        if (typeof confirmCallback === "function") confirmCallback();
+        confirmCallback = null;
+      };
+      document.getElementById("add-modal-cancel").onclick = () => {
+        document.getElementById("add-modal").classList.add("hidden");
+      };
+      document.getElementById("add-modal-save").onclick = saveNewItemFromModal;
+
+      loadDay(currentDate);
+      switchTab("menu");
+    }
+
+    function loadDay(dateStr) {
+      currentDate = dateStr;
+      try {
+        const raw = JSON.parse(localStorage.getItem(KEYS.DAY_PREFIX + dateStr));
+        if (raw) {
+          dayState = {
+            menuCounts: raw.menuCounts || {},
+            stockEntries: raw.stockEntries || {},
+            orders: Array.isArray(raw.orders) ? raw.orders : []
+          };
+        } else if (dateStr === DEFAULT_DATE) {
+          dayState = {
+            menuCounts: JSON.parse(JSON.stringify(SAMPLE_MENUS_13_NOV)),
+            stockEntries: JSON.parse(JSON.stringify(SAMPLE_STOCK_13_NOV)),
+            orders: []
+          };
+          saveDay();
+        } else {
+          dayState = { menuCounts: {}, stockEntries: {}, orders: [] };
+        }
+      } catch (e) {
+        dayState = { menuCounts: {}, stockEntries: {}, orders: [] };
+      }
+    }
+
+    function saveDay() {
+      localStorage.setItem(KEYS.DAY_PREFIX + currentDate, JSON.stringify(dayState));
+    }
+
+    function saveMasters() {
+      localStorage.setItem(KEYS.MENUS, JSON.stringify(menus));
+      localStorage.setItem(KEYS.STOCK, JSON.stringify(stockMaster));
+      localStorage.setItem(KEYS.SUPPLIERS, JSON.stringify(suppliers));
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      searchText = "";
+      onlyFilter = false;
+      document.getElementById("search-box").value = "";
+      document.getElementById("filter-check").checked = false;
+
+      const activeBtn = "py-3 px-2 sm:px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 bg-slate-900 text-white shadow-sm";
+      const idleBtn = "py-3 px-2 sm:px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 text-slate-600 hover:bg-slate-100";
+
+      document.getElementById("tab-menu").className = tab === "menu" ? activeBtn : idleBtn;
+      document.getElementById("tab-stock").className = tab === "stock" ? activeBtn : idleBtn;
+      document.getElementById("tab-order").className = tab === "order" ? activeBtn : idleBtn;
+
+      document.getElementById("view-menu").classList.toggle("hidden", tab !== "menu");
+      document.getElementById("view-stock").classList.toggle("hidden", tab !== "stock");
+      document.getElementById("view-order").classList.toggle("hidden", tab !== "order");
+
+      if (tab === "menu") {
+        document.getElementById("page-title").textContent = "LIST MENU KELUAR KITCHEN";
+        document.getElementById("filter-text").textContent = "Hanya yang terjual (>0)";
+        document.getElementById("footer-mode-label").textContent = "MENU KELUAR";
+      } else if (tab === "stock") {
+        document.getElementById("page-title").textContent = "STOCK OPNAME KITCHEN";
+        document.getElementById("filter-text").textContent = "Hanya STOK MENIPIS";
+        document.getElementById("footer-mode-label").textContent = "STOCK OPNAME";
+      } else {
+        document.getElementById("page-title").textContent = "LIST ORDER PER SUPPLIER";
+        document.getElementById("filter-text").textContent = "Sembunyikan yang sudah OK";
+        document.getElementById("footer-mode-label").textContent = "ORDER SUPPLIER";
+      }
+
+      renderAll();
+    }
+
+    function onSearchChange(v) {
+      searchText = v || "";
+      renderAll();
+    }
+
+    function onFilterChange(checked) {
+      onlyFilter = Boolean(checked);
+      renderAll();
+    }
+
+    function renderAll() {
+      updateBadgesAndFooter();
+      if (activeTab === "menu") renderMenu();
+      else if (activeTab === "stock") renderStock();
+      else renderOrder();
+    }
+
+    function calcStockItem(item) {
+      const e = dayState.stockEntries[item.id] || {};
+      const hasAwal = e.awal !== "" && e.awal !== undefined && !isNaN(Number(e.awal));
+      const hasAdd = e.tambahan !== "" && e.tambahan !== undefined && !isNaN(Number(e.tambahan));
+      const hasSisa = e.sisa !== "" && e.sisa !== undefined && !isNaN(Number(e.sisa));
+      const awal = hasAwal ? Number(e.awal) : 0;
+      const add = hasAdd ? Number(e.tambahan) : 0;
+      const tersedia = (hasAwal || hasAdd) ? (awal + add) : null;
+      const sisa = hasSisa ? Number(e.sisa) : 0;
+      const limitMin = Math.max(0, Number(item.limitMin ?? 6));
+      const isLow = hasSisa && sisa <= limitMin;
+      return { hasAwal, hasAdd, hasSisa, awal, add, tersedia, sisa, limitMin, isLow };
+    }
+
+    function updateBadgesAndFooter() {
+      let totPagi = 0, totSore = 0;
+      menus.forEach((m) => {
+        const c = dayState.menuCounts[m] || { pagi: 0, sore: 0 };
+        totPagi += Number(c.pagi || 0);
+        totSore += Number(c.sore || 0);
+      });
+      document.getElementById("f-pagi").textContent = totPagi;
+      document.getElementById("f-sore").textContent = totSore;
+      document.getElementById("f-grand").textContent = totPagi + totSore;
+      document.getElementById("badge-menu").textContent = totPagi + totSore;
+
+      let lowCount = 0;
+      stockMaster.forEach((item) => {
+        if (calcStockItem(item).isLow) lowCount++;
+      });
+      const lowBadge = document.getElementById("badge-low");
+      lowBadge.textContent = lowCount + " Menipis";
+      lowBadge.className = lowCount > 0
+        ? "px-2 py-0.5 rounded-full text-xs bg-rose-600 text-white font-black low-stock-pulse"
+        : "px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-800 font-black";
+
+      document.getElementById("badge-order").textContent = (dayState.orders || []).length;
+    }
+
+    window.stepMenu = function(encName, shift, delta) {
+      const name = decodeURIComponent(encName);
+      if (!dayState.menuCounts[name]) dayState.menuCounts[name] = { pagi: 0, sore: 0 };
+      dayState.menuCounts[name][shift] = Math.max(0, (dayState.menuCounts[name][shift] || 0) + delta);
+      if (dayState.menuCounts[name].pagi === 0 && dayState.menuCounts[name].sore === 0) {
+        delete dayState.menuCounts[name];
+      }
+      saveDay();
+      renderAll();
+    };
+
+    function renderMenu() {
+      const q = searchText.trim().toLowerCase();
+      const rows = [];
+      menus.forEach((m, idx) => {
+        const c = dayState.menuCounts[m] || { pagi: 0, sore: 0 };
+        const p = Number(c.pagi || 0);
+        const s = Number(c.sore || 0);
+        const tot = p + s;
+        if (q && !m.toLowerCase().includes(q)) return;
+        if (onlyFilter && tot === 0) return;
+        const enc = encodeURIComponent(m);
+        rows.push(`
+          <tr class="${tot > 0 ? 'bg-amber-50/40' : 'bg-white'} hover:bg-slate-50">
+            <td class="py-2.5 px-2 border-r border-slate-200 text-center text-xs font-bold text-slate-500">${idx + 1}</td>
+            <td class="py-2.5 px-3 border-r border-slate-200 font-bold text-xs sm:text-sm text-slate-800">${esc(m)}</td>
+            <td class="py-2 px-2 border-r border-slate-200">
+              <div class="flex items-center justify-between gap-2 bg-sky-50/70 border border-sky-100 rounded-xl p-1.5">
+                <span class="px-2 font-black text-sm text-sky-900">${p}</span>
+                <div class="no-print flex items-center gap-1">
+                  <button type="button" onclick="stepMenu('${enc}','pagi',-1)" class="w-8 h-8 rounded-lg bg-white border border-slate-300 font-extrabold text-rose-600">−</button>
+                  <button type="button" onclick="stepMenu('${enc}','pagi',1)" class="w-9 h-8 rounded-lg bg-sky-600 text-white font-extrabold">+1</button>
+                </div>
+              </div>
+            </td>
+            <td class="py-2 px-2 border-r border-slate-200">
+              <div class="flex items-center justify-between gap-2 bg-amber-50/70 border border-amber-100 rounded-xl p-1.5">
+                <span class="px-2 font-black text-sm text-amber-900">${s}</span>
+                <div class="no-print flex items-center gap-1">
+                  <button type="button" onclick="stepMenu('${enc}','sore',-1)" class="w-8 h-8 rounded-lg bg-white border border-slate-300 font-extrabold text-rose-600">−</button>
+                  <button type="button" onclick="stepMenu('${enc}','sore',1)" class="w-9 h-8 rounded-lg bg-amber-600 text-white font-extrabold">+1</button>
+                </div>
+              </div>
+            </td>
+            <td class="py-2.5 px-2 text-center font-black ${tot > 0 ? 'text-emerald-700' : 'text-slate-400'}">${tot > 0 ? tot : '-'}</td>
+          </tr>
+        `);
+      });
+      document.getElementById("menu-tbody").innerHTML = rows.join("");
+    }
+
+    window.onStockField = function(id, field, val) {
+      if (!dayState.stockEntries[id]) dayState.stockEntries[id] = { awal: "", tambahan: "", sisa: "" };
+      dayState.stockEntries[id][field] = val;
+      saveDay();
+      updateBadgesAndFooter();
+      renderStock();
+    };
+
+    window.onItemLimit = function(id, val) {
+      const item = stockMaster.find((x) => x.id === id);
+      if (!item) return;
+      item.limitMin = Math.max(0, Number(val) || 0);
+      saveMasters();
+      updateBadgesAndFooter();
+      renderStock();
+    };
+
+    window.applyBulkLimit = function() {
+      const v = Math.max(0, Number(document.getElementById("bulk-limit").value) || 0);
+      stockMaster.forEach((x) => { x.limitMin = v; });
+      saveMasters();
+      updateBadgesAndFooter();
+      renderStock();
+      toast(`Limit Min semua item diubah menjadi ${v}.`);
+    };
+
+    function renderStock() {
+      const q = searchText.trim().toLowerCase();
+      let lowNames = [];
+      const rows = [];
+
+      stockMaster.forEach((item, idx) => {
+        const c = calcStockItem(item);
+        if (c.isLow) lowNames.push(`${item.name} (${c.sisa}/${c.limitMin} ${item.unit})`);
+        if (q && !item.name.toLowerCase().includes(q)) return;
+        if (onlyFilter && !c.isLow) return;
+
+        rows.push(`
+          <tr class="${c.isLow ? 'bg-rose-50/90' : 'bg-white'} hover:bg-slate-50">
+            <td class="py-2 px-2 border-r border-slate-200 text-center text-xs font-bold text-slate-500">${idx + 1}</td>
+            <td class="py-2 px-3 border-r border-slate-200">
+              <div class="font-bold text-xs sm:text-sm capitalize">${esc(item.name)}</div>
+              <div class="text-[11px] text-slate-400">${esc(item.unit)}</div>
+            </td>
+            <td class="py-2 px-1.5 border-r border-slate-200 text-center">
+              <input type="number" value="${c.hasAwal ? c.awal : ''}" placeholder="0"
+                onchange="onStockField('${item.id}','awal',this.value)"
+                class="w-16 px-2 py-1.5 rounded-lg border border-slate-300 text-center text-xs sm:text-sm font-bold" />
+            </td>
+            <td class="py-2 px-1.5 border-r border-slate-200 text-center">
+              <input type="number" value="${c.hasAdd ? c.add : ''}" placeholder="0"
+                onchange="onStockField('${item.id}','tambahan',this.value)"
+                class="w-16 px-2 py-1.5 rounded-lg border border-slate-300 bg-sky-50/50 text-center text-xs sm:text-sm font-bold" />
+            </td>
+            <td class="py-2 px-2 border-r border-slate-200 text-center font-black text-slate-700 bg-slate-100/60">
+              ${c.tersedia !== null ? c.tersedia : '-'}
+            </td>
+            <td class="py-2 px-1.5 border-r border-slate-200 text-center">
+              <input type="number" value="${c.hasSisa ? c.sisa : ''}" placeholder="0"
+                onchange="onStockField('${item.id}','sisa',this.value)"
+                class="w-16 px-2 py-1.5 rounded-lg border ${c.isLow ? 'border-rose-500 bg-rose-100 text-rose-900' : 'border-slate-300'} text-center text-xs sm:text-sm font-black" />
+            </td>
+            <td class="py-2 px-1.5 border-r border-slate-200 text-center bg-rose-50/40">
+              <input type="number" min="0" value="${c.limitMin}" onchange="onItemLimit('${item.id}',this.value)"
+                class="w-14 px-1.5 py-1 rounded-lg border border-rose-300 text-center text-xs font-extrabold text-rose-800" />
+            </td>
+            <td class="py-2 px-2 text-center">
+              ${c.isLow
+                ? `<span class="inline-block px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-black">⚠️ STOK MENIPIS</span>`
+                : (c.hasSisa
+                    ? `<span class="inline-block px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-bold">✓ Aman</span>`
+                    : `<span class="text-xs text-slate-400">-</span>`)}
+            </td>
+          </tr>
+        `);
+      });
+
+      document.getElementById("stock-tbody").innerHTML = rows.join("");
+      const banner = document.getElementById("low-stock-banner");
+      const title = document.getElementById("low-stock-title");
+      const desc = document.getElementById("low-stock-desc");
+      if (lowNames.length > 0) {
+        banner.className = "rounded-2xl border-2 p-4 bg-rose-50 border-rose-300 text-rose-950";
+        title.textContent = `🚨 Ada ${lowNames.length} Bahan Baku STOK MENIPIS`;
+        desc.textContent = lowNames.join(" • ");
+      } else {
+        banner.className = "rounded-2xl border p-4 bg-emerald-50 border-emerald-200 text-emerald-950";
+        title.textContent = "Semua Stock Opname Aman";
+        desc.innerHTML = "Jika <strong>Stock Sisa &le; Limit Min</strong>, badge <strong>STOK MENIPIS</strong> akan muncul.";
+      }
+    }
+
+    function toggleCustomUnitInput(val, inputId) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      inp.classList.toggle("hidden", val !== "lainnya");
+      if (val === "lainnya") inp.focus();
+    }
+
+    window.addSupplierQuick = function() {
+      const name = (searchText || "").trim() || `Supplier ${suppliers.length + 1}`;
+      if (!suppliers.includes(name)) {
+        suppliers.push(name);
+        saveMasters();
+        renderOrder();
+        toast(`Supplier "${name}" ditambahkan.`);
+      } else {
+        toast("Nama supplier sudah ada.", true);
+      }
+    };
+
+    window.editSupplierName = function(encOldName) {
+      const oldName = decodeURIComponent(encOldName);
+      const nextName = prompt("Edit nama supplier:", oldName);
+      if (nextName === null) return;
+      const clean = nextName.trim();
+      if (!clean || clean === oldName) return;
+
+      suppliers = suppliers.map((s) => (s === oldName ? clean : s));
+      (dayState.orders || []).forEach((o) => {
+        if (o.supplier === oldName) o.supplier = clean;
+      });
+      if (selectedSupFilter === oldName) selectedSupFilter = clean;
+      saveMasters();
+      saveDay();
+      renderOrder();
+      toast(`Nama supplier diubah menjadi "${clean}".`);
+    };
+
+    window.addOrderRow = function() {
+      const sup = document.getElementById("ord-sup").value || suppliers[0] || "Supplier Umum";
+      const name = document.getElementById("ord-name").value.trim();
+      const qty = Math.max(0.1, Number(document.getElementById("ord-qty").value) || 1);
+      const unitSel = document.getElementById("ord-unit").value;
+      const customVal = document.getElementById("ord-unit-custom").value.trim();
+      const unit = unitSel === "lainnya" ? (customVal || "pcs") : unitSel;
+
+      if (!name) {
+        toast("Isi nama barang order terlebih dahulu.", true);
+        return;
+      }
+      dayState.orders.push({
+        id: "o-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+        supplier: sup,
+        name,
+        qty,
+        unit,
+        done: false
+      });
+      document.getElementById("ord-name").value = "";
+      document.getElementById("ord-qty").value = "1";
+      saveDay();
+      updateBadgesAndFooter();
+      renderOrder();
+      toast(`"${name}" (${qty} ${unit}) masuk ke ${sup}.`);
+    };
+
+    window.pullLowStockToOrder = function() {
+      let count = 0;
+      stockMaster.forEach((item) => {
+        const c = calcStockItem(item);
+        if (c.isLow) {
+          const exists = dayState.orders.some((o) => o.name.toLowerCase() === item.name.toLowerCase() && !o.done);
+          if (!exists) {
+            dayState.orders.push({
+              id: "o-low-" + item.id + "-" + Date.now(),
+              supplier: suppliers[0] || "Supplier Umum",
+              name: item.name,
+              qty: Math.max(1, (c.limitMin * 2) - c.sisa),
+              unit: item.unit,
+              done: false
+            });
+            count++;
+          }
+        }
+      });
+      saveDay();
+      updateBadgesAndFooter();
+      renderOrder();
+      toast(count > 0 ? `${count} item STOK MENIPIS ditambahkan ke order.` : "Tidak ada item stok menipis baru.");
+    };
+
+    window.updateOrderItem = function(id, field, val) {
+      const item = dayState.orders.find((o) => o.id === id);
+      if (!item) return;
+      if (field === "qty") item.qty = Math.max(0.1, Number(val) || 1);
+      else if (field === "unit") item.unit = val;
+      else if (field === "supplier") {
+        item.supplier = val;
+        if (!suppliers.includes(val)) suppliers.push(val);
+      } else if (field === "done") item.done = Boolean(val);
+      saveMasters();
+      saveDay();
+      renderOrder();
+    };
+
+    window.deleteOrderItem = function(id) {
+      dayState.orders = dayState.orders.filter((o) => o.id !== id);
+      saveDay();
+      updateBadgesAndFooter();
+      renderOrder();
+    };
+
+    function renderOrder() {
+      const sel = document.getElementById("ord-sup");
+      const prev = sel.value;
+      sel.innerHTML = suppliers.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+      if (prev && suppliers.includes(prev)) sel.value = prev;
+
+      const pills = document.getElementById("supplier-pills");
+      pills.innerHTML = `
+        <button type="button" onclick="selectedSupFilter='ALL';renderOrder();"
+          class="px-3 py-1.5 rounded-xl text-xs font-extrabold ${selectedSupFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">
+          Semua (${dayState.orders.length})
+        </button>
+      ` + suppliers.map((s) => {
+        const cnt = dayState.orders.filter((o) => o.supplier === s).length;
+        const active = selectedSupFilter === s;
+        return `
+          <span class="inline-flex items-center gap-1 rounded-xl ${active ? 'bg-amber-600 text-white' : 'bg-amber-50 text-amber-900 border border-amber-200'} px-2.5 py-1 text-xs font-bold">
+            <button type="button" onclick="selectedSupFilter='${encodeURIComponent(s)}';renderOrder();">${esc(s)} (${cnt})</button>
+            <button type="button" title="Edit nama supplier" onclick="editSupplierName('${encodeURIComponent(s)}')" class="ml-1 opacity-80 hover:opacity-100">✎</button>
+          </span>
+        `;
+      }).join("");
+
+      const targetSups = selectedSupFilter === "ALL" ? suppliers : [decodeURIComponent(selectedSupFilter)];
+      const q = searchText.trim().toLowerCase();
+
+      const cards = targetSups.map((sup) => {
+        const list = dayState.orders.filter((o) => {
+          if (o.supplier !== sup) return false;
+          if (onlyFilter && o.done) return false;
+          if (q && !o.name.toLowerCase().includes(q) && !sup.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const unitOptionsHtml = (currentUnit) => {
+          const base = UNIT_PRESETS.includes(currentUnit) ? UNIT_PRESETS : [...UNIT_PRESETS, currentUnit];
+          return base.map((u) => `<option value="${esc(u)}" ${u === currentUnit ? "selected" : ""}>${esc(u)}</option>`).join("");
+        };
+
+        const bodyRows = list.length === 0
+          ? `<tr><td colspan="5" class="py-4 px-3 text-center text-xs text-slate-400 italic">Belum ada barang order pada ${esc(sup)}.</td></tr>`
+          : list.map((o, i) => `
+              <tr class="${o.done ? 'bg-emerald-50/40 text-slate-400' : 'bg-white'}">
+                <td class="py-2 px-2 border-r border-slate-200 text-center text-xs font-bold">${i + 1}</td>
+                <td class="py-2 px-2 border-r border-slate-200 text-center">
+                  <input type="checkbox" ${o.done ? 'checked' : ''} onchange="updateOrderItem('${o.id}','done',this.checked)" class="w-4 h-4 rounded text-emerald-600" />
+                </td>
+                <td class="py-2 px-3 border-r border-slate-200 font-bold text-xs sm:text-sm ${o.done ? 'line-through' : 'text-slate-800'}">${esc(o.name)}</td>
+                <td class="py-2 px-2 border-r border-slate-200 text-center">
+                  <div class="inline-flex items-center gap-1">
+                    <input type="number" min="0.1" step="any" value="${o.qty}" onchange="updateOrderItem('${o.id}','qty',this.value)"
+                      class="w-16 px-1.5 py-1 rounded-lg border border-slate-300 text-center text-xs font-extrabold text-slate-900" />
+                    <select onchange="updateOrderItem('${o.id}','unit',this.value)"
+                      class="px-1.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800">
+                      ${unitOptionsHtml(o.unit || "pcs")}
+                    </select>
+                  </div>
+                </td>
+                <td class="py-2 px-2 text-center no-print">
+                  <button type="button" onclick="deleteOrderItem('${o.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">✕</button>
+                </td>
+              </tr>
+            `).join("");
+
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
+            <div class="bg-slate-800 text-white px-4 py-2.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 font-extrabold text-xs sm:text-sm uppercase">
+                <span>🚚 ${esc(sup)}</span>
+                <button type="button" onclick="editSupplierName('${encodeURIComponent(sup)}')"
+                  class="no-print px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-amber-300">✎ Edit Nama</button>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-400 text-slate-950">${list.length} Item</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 text-[11px] uppercase border-b border-slate-200">
+                    <th class="py-2 px-2 border-r border-slate-200 text-center w-10">No</th>
+                    <th class="py-2 px-2 border-r border-slate-200 text-center w-12">OK</th>
+                    <th class="py-2 px-3 border-r border-slate-200">Nama Barang</th>
+                    <th class="py-2 px-2 border-r border-slate-200 text-center w-36">Jumlah &amp; Satuan</th>
+                    <th class="py-2 px-2 text-center w-12 no-print">Hapus</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">${bodyRows}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      });
+
+      document.getElementById("order-cards").innerHTML = cards.join("");
+    }
+
+    // 1-Click 3-in-1 Combined Image Export (Menu Keluar + Order Supplier + Stock Opname)
+    window.exportCombinedThreeInOneImage = async function() {
+      if (typeof html2canvas === "undefined") {
+        toast("Library gambar sedang dimuat, coba lagi.", true);
+        return;
+      }
+
+      const filledMenus = menus.map((m) => {
+        const c = dayState.menuCounts[m] || { pagi: 0, sore: 0 };
+        const p = Number(c.pagi || 0), s = Number(c.sore || 0);
+        return { name: m, pagi: p, sore: s, total: p + s };
+      }).filter((x) => x.total > 0);
+
+      const orderItems = dayState.orders || [];
+      const filledStocks = stockMaster.map((item) => {
+        const c = calcStockItem(item);
+        return { item, c };
+      }).filter(({ c }) => c.hasAwal || c.hasAdd || c.hasSisa);
+
+      const stage = document.getElementById("export-3in1-staging");
+      stage.innerHTML = `
+        <div style="padding:20px; font-family:Inter,sans-serif; color:#0f172a; background:#ffffff;">
+          <div style="border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:flex-end;">
+            <div>
+              <div style="font-size:18px; font-weight:900;">REKAP GABUNGAN 3 BAGIAN — SCOOTER COFFEE</div>
+              <div style="font-size:12px; color:#475569;">Tanggal: ${esc(currentDate)}</div>
+            </div>
+            <div style="font-size:11px; font-weight:700; background:#fef3c7; color:#92400e; padding:4px 10px; border-radius:8px;">3-IN-1 REPORT</div>
+          </div>
+
+          <div style="margin-bottom:16px;">
+            <div style="font-size:13px; font-weight:900; background:#1e293b; color:#ffffff; padding:6px 10px; border-radius:6px 6px 0 0;">1. LIST MENU KELUAR (TERISI)</div>
+            <table style="width:100%; border-collapse:collapse; font-size:12px;">
+              <thead>
+                <tr style="background:#f1f5f9;">
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center; width:40px;">No</th>
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:left;">Nama Menu</th>
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center; width:70px;">Pagi</th>
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center; width:70px;">Sore</th>
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center; width:70px;">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filledMenus.length ? filledMenus.map((r, idx) => `
+                  <tr>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; text-align:center;">${idx + 1}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; font-weight:700;">${esc(r.name)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; text-align:center;">${r.pagi}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; text-align:center;">${r.sore}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; text-align:center; font-weight:800;">${r.total}</td>
+                  </tr>
+                `).join("") : `<tr><td colspan="5" style="border:1px solid #cbd5e1; padding:8px; text-align:center; color:#64748b;">Tidak ada menu keluar terisi</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+
+          <div style="margin-bottom:16px;">
+            <div style="font-size:13px; font-weight:900; background:#1e293b; color:#ffffff; padding:6px 10px; border-radius:6px 6px 0 0;">2. LIST ORDER SUPPLIER</div>
+            <table style="width:100%; border-collapse:collapse; font-size:12px;">
+              <thead>
+                <tr style="background:#f1f5f9;">
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center; width:40px;">No</th>
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:left;">Supplier</th>
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:left;">Nama Barang</th>
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center; width:120px;">Jumlah</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${orderItems.length ? orderItems.map((o, idx) => `
+                  <tr>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; text-align:center;">${idx + 1}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; font-weight:700;">${esc(o.supplier)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px;">${esc(o.name)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; text-align:center; font-weight:800;">${esc(o.qty)} ${esc(o.unit || "")}</td>
+                  </tr>
+                `).join("") : `<tr><td colspan="4" style="border:1px solid #cbd5e1; padding:8px; text-align:center; color:#64748b;">Belum ada barang order</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+
+          <div>
+            <div style="font-size:13px; font-weight:900; background:#1e293b; color:#ffffff; padding:6px 10px; border-radius:6px 6px 0 0;">3. STOCK OPNAME KITCHEN (TERISI)</div>
+            <table style="width:100%; border-collapse:collapse; font-size:12px;">
+              <thead>
+                <tr style="background:#f1f5f9;">
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center; width:40px;">No</th>
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:left;">Nama Stock</th>
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center; width:75px;">Awal</th>
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center; width:80px;">Tambahan</th>
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center; width:80px;">Tersedia</th>
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center; width:75px;">Sisa</th>
+                  <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center; width:110px;">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filledStocks.length ? filledStocks.map(({ item, c }, idx) => `
+                  <tr style="${c.isLow ? 'background:#fef2f2;' : ''}">
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; text-align:center;">${idx + 1}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; font-weight:700; text-transform:capitalize;">${esc(item.name)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; text-align:center;">${c.hasAwal ? c.awal : "-"}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; text-align:center;">${c.hasAdd ? c.add : 0}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; text-align:center; font-weight:700;">${c.tersedia !== null ? c.tersedia : "-"}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; text-align:center; font-weight:800;">${c.hasSisa ? c.sisa : "-"}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 8px; text-align:center; font-weight:800; color:${c.isLow ? '#dc2626' : '#047857'};">${c.isLow ? "STOK MENIPIS" : "AMAN"}</td>
+                  </tr>
+                `).join("") : `<tr><td colspan="7" style="border:1px solid #cbd5e1; padding:8px; text-align:center; color:#64748b;">Belum ada stock opname terisi</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      toast("Menyiapkan gambar gabungan 3 bagian...");
+      const canvas = await html2canvas(stage.firstElementChild, { scale: 2, backgroundColor: "#ffffff" });
+      const dataUrl = canvas.toDataURL("image/png");
+      const link = document.createElement("a");
+      link.download = `Scooter_Coffee_3in1_${currentDate}.png`;
+      link.href = dataUrl;
+      link.click();
+      window.open(dataUrl, "_blank");
+      toast("Gambar gabungan 3 bagian diunduh & dibuka di tab baru!");
+    };
+
+    function openAddItemModal() {
+      const isStock = activeTab === "stock";
+      document.getElementById("add-modal-title").textContent = isStock ? "Tambah Stock Opname" : "Tambah Menu Keluar";
+      document.getElementById("add-stock-extra").classList.toggle("hidden", !isStock);
+      document.getElementById("add-item-name").value = "";
+      document.getElementById("add-modal").classList.remove("hidden");
+      setTimeout(() => document.getElementById("add-item-name").focus(), 40);
+    }
+
+    function saveNewItemFromModal() {
+      const name = document.getElementById("add-item-name").value.trim();
+      if (!name) {
+        toast("Nama item wajib diisi.", true);
+        return;
+      }
+      if (activeTab === "stock") {
+        stockMaster.push({
+          id: "s-" + Date.now(),
+          name,
+          unit: document.getElementById("add-stock-unit").value,
+          limitMin: Math.max(0, Number(document.getElementById("add-stock-limit").value) || 0)
+        });
+      } else {
+        if (!menus.includes(name)) menus.push(name);
+      }
+      saveMasters();
+      document.getElementById("add-modal").classList.add("hidden");
+      renderAll();
+      toast(`"${name}" berhasil disimpan.`);
+    }
+
+    function loadSampleForCurrentTab() {
+      confirmBox("Muat Contoh 13 Nov 2026?", "Data contoh akan dimuat ke tanggal aktif.", () => {
+        if (activeTab === "menu") dayState.menuCounts = JSON.parse(JSON.stringify(SAMPLE_MENUS_13_NOV));
+        else if (activeTab === "stock") dayState.stockEntries = JSON.parse(JSON.stringify(SAMPLE_STOCK_13_NOV));
+        saveDay();
+        renderAll();
+        toast("Contoh data dimuat.");
+      });
+    }
+
+    function resetCurrentTab() {
+      confirmBox("Reset Data Hari Ini?", "Seluruh isian pada bagian ini akan dikosongkan.", () => {
+        if (activeTab === "menu") dayState.menuCounts = {};
+        else if (activeTab === "stock") dayState.stockEntries = {};
+        else dayState.orders = [];
+        saveDay();
+        renderAll();
+        toast("Data dikosongkan.");
+      });
+    }
+
+    function copyWhatsAppCurrent() {
+      let lines = [`*SCOOTER COFFEE — ${currentDate}*`];
+      if (activeTab === "menu") {
+        menus.forEach((m) => {
+          const c = dayState.menuCounts[m] || { pagi: 0, sore: 0 };
+          const tot = (c.pagi || 0) + (c.sore || 0);
+          if (tot > 0) lines.push(`• ${m}: *${tot}* (P:${c.pagi || 0}, S:${c.sore || 0})`);
+        });
+      } else if (activeTab === "stock") {
+        stockMaster.forEach((item) => {
+          const c = calcStockItem(item);
+          if (c.hasSisa || c.hasAwal) {
+            lines.push(`• ${item.name}: Sisa *${c.sisa}* ${item.unit}${c.isLow ? " ⚠️ STOK MENIPIS" : ""}`);
+          }
+        });
+      } else {
+        (dayState.orders || []).forEach((o) => {
+          lines.push(`• [${o.supplier}] ${o.name}: *${o.qty}* ${o.unit}`);
+        });
+      }
+      const ta = document.createElement("textarea");
+      ta.value = lines.join("
+");
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      toast("Laporan disalin ke clipboard!");
+    }
+
+    function exportCsvAll() {
+      const csvRows = [["Bagian", "Nama", "Detail 1", "Detail 2", "Detail 3"]];
+      menus.forEach((m) => {
+        const c = dayState.menuCounts[m] || { pagi: 0, sore: 0 };
+        csvRows.push(["Menu Keluar", m, c.pagi || 0, c.sore || 0, (c.pagi || 0) + (c.sore || 0)]);
+      });
+      stockMaster.forEach((item) => {
+        const c = calcStockItem(item);
+        csvRows.push(["Stock Opname", item.name, c.hasAwal ? c.awal : "", c.hasSisa ? c.sisa : "", c.isLow ? "STOK MENIPIS" : "AMAN"]);
+      });
+      (dayState.orders || []).forEach((o) => {
+        csvRows.push(["Order Supplier", o.supplier, o.name, o.qty, o.unit]);
+      });
+      const blob = new Blob(["﻿" + csvRows.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("
+")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `Scooter_Coffee_Gratis_${currentDate}.csv`;
+      a.click();
+      toast("File CSV diunduh.");
+    }
+
+    function confirmBox(title, desc, fn) {
+      document.getElementById("confirm-title").textContent = title;
+      document.getElementById("confirm-desc").textContent = desc;
+      confirmCallback = fn;
+      document.getElementById("confirm-modal").classList.remove("hidden");
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    let tTimer = null;
+    function toast(msg, isErr = false) {
+      const el = document.getElementById("toast");
+      const ic = document.getElementById("toast-icon");
+      document.getElementById("toast-msg").textContent = msg;
+      ic.textContent = isErr ? "!" : "✓";
+      ic.className = isErr ? "text-rose-400 font-black text-base leading-none mt-0.5" : "text-emerald-400 font-black text-base leading-none mt-0.5";
+      el.classList.remove("hidden");
+      clearTimeout(tTimer);
+      tTimer = setTimeout(() => el.classList.add("hidden"), 3000);
+    }
+
+    window.addEventListener("DOMContentLoaded", init);
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
+  </script>
+</body>
+</html>
