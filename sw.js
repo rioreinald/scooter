@@ -1,34 +1,14 @@
-const CACHE_NAME = 'scooter-kitchen-v4';
-const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './icon-192.png',
-  './icon-512.png'
-];
-
+/* Kitchen app service worker: remove stale cached app versions. */
+const CACHE_NAME = 'kitchen-no-stale-cache-v3';
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
-  );
   self.skipWaiting();
 });
-
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
-
-self.addEventListener('fetch', (event) => {
-  const url = event.request.url || '';
-  if (url.includes('supabase.co') || event.request.method !== 'GET') {
-    return;
-  }
-  event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
-  );
-});
+// Do not cache HTML or app assets: always use the latest GitHub Pages version.
+self.addEventListener('fetch', () => {});

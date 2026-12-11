@@ -196,6 +196,41 @@
     </div>
   </div>
 
+  <!-- Supabase Configuration Modal -->
+  <div id="supabase-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <h3 class="text-lg font-extrabold text-slate-900 mb-1">Status &amp; Server Supabase</h3>
+      <p class="text-xs text-slate-500 mb-4">Project URL dan Publishable Key sudah tertanam langsung di dalam file HTML ini.</p>
+
+      <div class="space-y-3.5 mb-6">
+        <div>
+          <label for="sb-url-input" class="block text-xs font-bold text-slate-700 uppercase mb-1">Project URL Supabase</label>
+          <input type="url" id="sb-url-input"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-600 text-sm font-medium" />
+        </div>
+        <div>
+          <label for="sb-key-input" class="block text-xs font-bold text-slate-700 uppercase mb-1">Publishable Key</label>
+          <input type="text" id="sb-key-input"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono text-slate-700" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-between gap-2">
+        <button id="sb-sync-now" type="button" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm transition">
+          ↻ Sinkronkan Sekarang
+        </button>
+        <div class="flex gap-2">
+          <button id="sb-modal-cancel" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">
+            Tutup
+          </button>
+          <button id="sb-modal-save" type="button" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm transition">
+            Simpan
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Main Container -->
   <div class="print-container max-w-6xl mx-auto px-2.5 sm:px-6 pt-3 sm:pt-6">
 
@@ -221,20 +256,22 @@
             <input type="date" id="shared-date"
               class="bg-transparent text-sm font-extrabold text-slate-900 focus:outline-none cursor-pointer" />
           </div>
-          <span id="btn-cloud-status" role="status" aria-live="polite" title="Status koneksi dan sinkronisasi server"
+          <div id="btn-cloud-status" role="status" aria-live="polite" title="Status koneksi server (hanya informasi)"
             class="no-print inline-flex items-center text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl select-none">
             ● Menghubungkan Supabase...
-          </span>
+          </div>
         </div>
       </div>
 
-      <!-- Administrative actions: always visible near the date and live status -->
-      <div class="no-print pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <button id="btn-reset-all-numbers" type="button" class="w-full px-4 py-3 rounded-xl bg-rose-700 hover:bg-rose-800 text-white border border-rose-800 font-extrabold text-sm transition">
-          0️⃣ Reset Semua Angka
+      <!-- Admin data actions: intentionally prominent and visible on mobile -->
+      <div class="no-print grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3">
+        <button type="button" id="btn-reset-all-numbers"
+          class="w-full px-4 py-3 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-extrabold text-sm shadow-sm transition">
+          ↺ Reset Semua Angka
         </button>
-        <button id="btn-delete-month-data" type="button" class="w-full px-4 py-3 rounded-xl bg-red-900 hover:bg-red-950 text-white border border-red-950 font-extrabold text-sm transition">
-          🗑️ Hapus Data Bulanan
+        <button type="button" id="btn-delete-month-data"
+          class="w-full px-4 py-3 rounded-xl bg-red-900 hover:bg-red-950 text-white font-extrabold text-sm shadow-sm transition">
+          🗑 Hapus Data Bulanan
         </button>
       </div>
 
@@ -332,10 +369,6 @@
     <!-- VIEW 1: LIST MENU KELUAR KITCHEN (TALLY MARKS / GARIS LIDI)         -->
     <!-- =================================================================== -->
     <section id="view-menu" class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
-      <div class="no-print flex flex-col sm:flex-row gap-2 p-3 border-b border-slate-200 bg-slate-50">
-        <button type="button" id="btn-save-pagi" class="flex-1 px-4 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-sm shadow-sm">☁ Simpan Shift Pagi ke Server</button>
-        <button type="button" id="btn-save-malam" class="flex-1 px-4 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm shadow-sm">☁ Simpan Shift Malam ke Server</button>
-      </div>
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead>
@@ -346,7 +379,7 @@
                 Pagi <span class="hidden sm:inline font-normal text-slate-300 text-xs">(07.30)</span>
               </th>
               <th class="py-3 px-2 sm:px-4 border-r border-slate-700 text-center min-w-[185px] sm:min-w-[240px]">
-                Malam <span class="hidden sm:inline font-normal text-slate-300 text-xs">(15.30)</span>
+                Sore <span class="hidden sm:inline font-normal text-slate-300 text-xs">(15.30)</span>
               </th>
               <th class="py-3 px-2 sm:px-3 text-center w-16 sm:w-24 bg-slate-900">Total</th>
             </tr>
@@ -559,7 +592,7 @@
         </div>
         <div class="h-7 w-px bg-slate-700"></div>
         <div class="text-center">
-          <div class="text-[10px] sm:text-xs text-slate-400 uppercase font-semibold">Total Malam</div>
+          <div class="text-[10px] sm:text-xs text-slate-400 uppercase font-semibold">Total Sore</div>
           <div id="sum-sore" class="text-base sm:text-xl font-black text-amber-400">0</div>
         </div>
         <div class="h-7 w-px bg-slate-700"></div>
@@ -628,13 +661,8 @@
       DAY_PREFIX: "sc_kitchen_day_v1_",
       ORDERS_PREFIX: "sc_kitchen_orders_v1_",
       SB_URL: "sc_kitchen_supabase_url_v1",
-      SB_KEY: "sc_kitchen_supabase_key_v1",
-      DELETED_MONTH_PREFIX: "sc_kitchen_deleted_month_v1_"
+      SB_KEY: "sc_kitchen_supabase_key_v1"
     };
-
-    function isMonthMarkedDeleted(dateStr) {
-      return localStorage.getItem(STORAGE_KEYS.DELETED_MONTH_PREFIX + String(dateStr || "").slice(0, 7)) === "1";
-    }
 
     // Tertanam langsung (hardcoded) ke server Supabase milik Anda
     const DEFAULT_SUPABASE_URL = "https://cyiengubbmodgigxgirk.supabase.co";
@@ -642,7 +670,6 @@
 
     let sbClient = null;
     let syncDebounceTimer = null;
-    let kitchenRealtimeChannel = null;
 
     function getSupabaseConfig() {
       const savedUrl = (localStorage.getItem(STORAGE_KEYS.SB_URL) || "").trim();
@@ -684,86 +711,6 @@
       sbClient = null;
       setCloudStatus("error", "● Offline / Gagal Init");
       return false;
-    }
-
-    function startKitchenRealtime() {
-      if (!sbClient) return;
-      if (kitchenRealtimeChannel) {
-        sbClient.removeChannel(kitchenRealtimeChannel);
-        kitchenRealtimeChannel = null;
-      }
-      kitchenRealtimeChannel = sbClient
-        .channel("kitchen-daily-live-sync")
-        .on("postgres_changes", { event: "*", schema: "public", table: "kitchen_daily_logs" }, (payload) => {
-          const row = payload.eventType === "DELETE" ? payload.old : payload.new;
-          if (!row || row.log_date !== currentDate) return;
-          dayData = payload.eventType === "DELETE" ? { menuCounts: {}, stockEntries: {} } : { menuCounts: row.menu_counts || {}, stockEntries: row.stock_entries || {} };
-          localStorage.setItem(STORAGE_KEYS.DAY_PREFIX + currentDate, JSON.stringify(dayData));
-          renderActiveTabView();
-          setCloudStatus("synced", "● Data terbaru dari pengguna lain");
-        })
-        .on("postgres_changes", { event: "*", schema: "public", table: "kitchen_daily_orders" }, (payload) => {
-          const row = payload.eventType === "DELETE" ? payload.old : payload.new;
-          if (!row || row.log_date !== currentDate) return;
-          dayOrders = payload.eventType === "DELETE" ? [] : (Array.isArray(row.orders) ? row.orders : []);
-          localStorage.setItem(STORAGE_KEYS.ORDERS_PREFIX + currentDate, JSON.stringify(dayOrders));
-          updateOrderBadge();
-          if (activeTab === "order") renderOrderTab();
-          setCloudStatus("synced", "● Order diperbarui pengguna lain");
-        })
-        .subscribe((status) => {
-          if (status === "SUBSCRIBED") setCloudStatus("synced", "● Live Sync Aktif");
-        });
-    }
-
-    async function saveShiftToServer(shift) {
-      if (!sbClient || !navigator.onLine) {
-        showToast("Tidak terhubung ke server. Periksa koneksi Supabase/internet.", true);
-        return;
-      }
-      const button = document.getElementById(shift === "pagi" ? "btn-save-pagi" : "btn-save-malam");
-      const originalText = button.textContent;
-      button.disabled = true;
-      button.textContent = "Menyimpan ke server...";
-      try {
-        const dbField = shift === "pagi" ? "pagi" : "sore";
-        const { data: latestRow, error: readError } = await sbClient
-          .from("kitchen_daily_logs").select("menu_counts, stock_entries")
-          .eq("log_date", currentDate).maybeSingle();
-        if (readError) throw readError;
-        const mergedCounts = { ...(latestRow?.menu_counts || {}) };
-        const allMenuNames = new Set([
-          ...Object.keys(mergedCounts),
-          ...Object.keys(dayData.menuCounts || {})
-        ]);
-        allMenuNames.forEach((name) => {
-          const current = { ...(mergedCounts[name] || {}) };
-          const localValue = Number(dayData.menuCounts?.[name]?.[dbField] || 0);
-          if (localValue > 0) current[dbField] = localValue;
-          else delete current[dbField];
-          if ((Number(current.pagi) || 0) === 0 && (Number(current.sore) || 0) === 0) delete mergedCounts[name];
-          else mergedCounts[name] = current;
-        });
-        const { error } = await sbClient.from("kitchen_daily_logs").upsert({
-          log_date: currentDate,
-          menu_counts: mergedCounts,
-          stock_entries: latestRow?.stock_entries || dayData.stockEntries || {},
-          updated_at: new Date().toISOString()
-        }, { onConflict: "log_date" });
-        if (error) throw error;
-        dayData.menuCounts = mergedCounts;
-        dayData.stockEntries = latestRow?.stock_entries || dayData.stockEntries || {};
-        localStorage.setItem(STORAGE_KEYS.DAY_PREFIX + currentDate, JSON.stringify(dayData));
-        setCloudStatus("synced", "● Tersimpan di Server");
-        showToast(`Shift ${shift === "pagi" ? "Pagi" : "Malam"} tanggal ${formatDateIndo(currentDate)} berhasil disimpan. Perubahan dapat dilihat pengguna lain.`);
-      } catch (err) {
-        console.error("Simpan shift gagal:", err);
-        setCloudStatus("error", "● Gagal Simpan Server");
-        showToast("Gagal menyimpan ke server: " + (err.message || "periksa izin tabel Supabase."), true);
-      } finally {
-        button.disabled = false;
-        button.textContent = originalText;
-      }
     }
 
     async function syncMastersToCloud() {
@@ -829,7 +776,7 @@
     }
 
     async function syncDayToCloud(dateStr = currentDate) {
-      if (!sbClient || !navigator.onLine) return false;
+      if (!sbClient || !navigator.onLine) return;
       setCloudStatus("syncing", "↻ Sinkronisasi...");
       const [{ error: errLog }, { error: errOrd }] = await Promise.all([
         sbClient.from("kitchen_daily_logs").upsert({
@@ -848,10 +795,8 @@
       if (errLog || errOrd) {
         console.warn("Sync harian gagal:", errLog?.message || errOrd?.message);
         setCloudStatus("error", "● Gagal Sync Cloud");
-        return false;
       } else {
         setCloudStatus("synced", "● Tersinkron Supabase");
-        return true;
       }
     }
 
@@ -895,6 +840,74 @@
 
       setCloudStatus("synced", "● Tersinkron Supabase");
       return pulled;
+    }
+
+    const KITCHEN_ADMIN_PASSWORD = "palkon99";
+
+    async function resetAllNumbersForSelectedDay() {
+      const password = prompt("Masukkan password untuk Reset Semua Angka:");
+      if (password === null) return;
+      if (password !== KITCHEN_ADMIN_PASSWORD) {
+        showToast("Password salah. Reset dibatalkan.", true);
+        return;
+      }
+      if (!confirm(`Reset seluruh angka Menu Keluar, Stock Opname, dan List Order Supplier pada ${formatDateIndo(currentDate)}?`)) return;
+      dayData = { menuCounts: {}, stockEntries: {} };
+      dayOrders = [];
+      saveDayData();
+      saveOrders();
+      renderActiveTabView();
+      if (sbClient && navigator.onLine) {
+        if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+        await syncDayToCloud(currentDate);
+      }
+      showToast("Semua angka pada tanggal terpilih berhasil direset.");
+    }
+
+    async function deleteSelectedMonthData() {
+      const password = prompt("Masukkan password untuk Hapus Data Bulanan:");
+      if (password === null) return;
+      if (password !== KITCHEN_ADMIN_PASSWORD) {
+        showToast("Password salah. Penghapusan dibatalkan.", true);
+        return;
+      }
+      const monthStart = `${currentDate.slice(0, 7)}-01`;
+      const [year, month] = currentDate.slice(0, 7).split("-").map(Number);
+      const lastDay = new Date(year, month, 0).getDate();
+      const monthEnd = `${currentDate.slice(0, 7)}-${String(lastDay).padStart(2, "0")}`;
+      if (!confirm(`HAPUS PERMANEN semua data harian bulan ${monthStart.slice(0, 7)} (${monthStart} s.d. ${monthEnd}) dari server? Data menu, stock opname, dan order supplier akan terhapus. Data master tetap aman.`)) return;
+      if (!sbClient || !navigator.onLine) {
+        showToast("Tidak terhubung ke Supabase. Data server tidak dihapus.", true);
+        return;
+      }
+      setCloudStatus("syncing", "↻ Menghapus data bulanan...");
+      const [logsResult, ordersResult] = await Promise.all([
+        sbClient.from("kitchen_daily_logs").delete().gte("log_date", monthStart).lte("log_date", monthEnd),
+        sbClient.from("kitchen_daily_orders").delete().gte("log_date", monthStart).lte("log_date", monthEnd)
+      ]);
+      if (logsResult.error || ordersResult.error) {
+        console.error("Hapus bulanan gagal:", logsResult.error?.message, ordersResult.error?.message);
+        setCloudStatus("error", "● Gagal Hapus Data");
+        showToast("Gagal menghapus data server. Periksa izin DELETE/RLS Supabase.", true);
+        return;
+      }
+      const monthPrefix = STORAGE_KEYS.DAY_PREFIX;
+      const orderPrefix = STORAGE_KEYS.ORDERS_PREFIX;
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (!key) continue;
+        if ((key.startsWith(monthPrefix) || key.startsWith(orderPrefix)) && key.slice(key.startsWith(monthPrefix) ? monthPrefix.length : orderPrefix.length, (key.startsWith(monthPrefix) ? monthPrefix.length : orderPrefix.length) + 7) === currentDate.slice(0, 7)) {
+          localStorage.removeItem(key);
+        }
+      }
+      dayData = { menuCounts: {}, stockEntries: {} };
+      dayOrders = [];
+      localStorage.setItem(STORAGE_KEYS.DAY_PREFIX + currentDate, JSON.stringify(dayData));
+      localStorage.setItem(STORAGE_KEYS.ORDERS_PREFIX + currentDate, JSON.stringify(dayOrders));
+      renderActiveTabView();
+      updateOrderBadge();
+      setCloudStatus("synced", "● Data bulanan terhapus");
+      showToast(`Data transaksi bulan ${currentDate.slice(0, 7)} berhasil dihapus dari server.`);
     }
 
     function renderActiveTabView() {
@@ -1108,7 +1121,6 @@
         await pullMastersFromCloud();
         await pullDayFromCloud(currentDate);
         renderActiveTabView();
-        startKitchenRealtime();
       }
     }
 
@@ -1162,7 +1174,7 @@
             menuCounts: raw.menuCounts || {},
             stockEntries: raw.stockEntries || {}
           };
-        } else if (dateStr === DEFAULT_DATE && !isMonthMarkedDeleted(dateStr)) {
+        } else if (dateStr === DEFAULT_DATE) {
           dayData = {
             menuCounts: JSON.parse(JSON.stringify(SAMPLE_MENU_13_NOV)),
             stockEntries: JSON.parse(JSON.stringify(SAMPLE_STOCK_13_NOV))
@@ -1378,7 +1390,7 @@
             </td>
             <td class="py-2 px-2 sm:px-3 border-r border-slate-200">
               <div class="flex items-center justify-between gap-2 bg-amber-50/70 border border-amber-100 rounded-xl p-1.5">
-                <div onclick="adjustMenuTally('${enc}', 'sore', 1)" title="Ketuk untuk +1 Malam"
+                <div onclick="adjustMenuTally('${enc}', 'sore', 1)" title="Ketuk untuk +1 Sore"
                   class="tally-tap flex-1 min-h-[34px] flex items-center justify-between gap-2 px-2 py-1 rounded-lg cursor-pointer active:scale-[0.99]">
                   ${buildTallySVG(s)}
                   <span class="text-xs font-extrabold ${s > 0 ? 'bg-amber-600 text-white' : 'bg-slate-200 text-slate-500'} px-2 py-0.5 rounded-md min-w-[24px] text-center">${s}</span>
@@ -1845,7 +1857,7 @@
                 </td>
                 <td class="py-2 px-2 border-r border-slate-200 text-center">
                   <div class="inline-flex items-center justify-center gap-1">
-                    <input type="number" min="0" value="${ord.qty}" onchange="onOrderChange('${ord.id}', 'qty', this.value)"
+                    <input type="number" min="1" value="${ord.qty}" onchange="onOrderChange('${ord.id}', 'qty', this.value)"
                       class="w-14 px-1.5 py-1 rounded-lg border border-slate-300 text-center text-xs sm:text-sm font-extrabold text-slate-900" />
                     ${buildUnitSelectHTML(ord.id, ord.unit)}
                   </div>
@@ -2429,8 +2441,8 @@
      * =========================================================================
      */
     function bindEvents() {
-      document.getElementById("btn-save-pagi").addEventListener("click", () => saveShiftToServer("pagi"));
-      document.getElementById("btn-save-malam").addEventListener("click", () => saveShiftToServer("malam"));
+      document.getElementById("btn-reset-all-numbers").addEventListener("click", resetAllNumbersForSelectedDay);
+      document.getElementById("btn-delete-month-data").addEventListener("click", deleteSelectedMonthData);
       document.getElementById("tab-menu").addEventListener("click", () => switchTab("menu"));
       document.getElementById("tab-stock").addEventListener("click", () => switchTab("stock"));
       document.getElementById("tab-order").addEventListener("click", () => switchTab("order"));
@@ -2446,7 +2458,40 @@
         showToast(`Data tanggal ${formatDateIndo(e.target.value)} dimuat.`);
       });
 
-      // Konfigurasi server dikelola di dalam aplikasi; indikator Live Sync hanya menampilkan status.
+      // Status server hanya indikator; tidak dapat diklik atau mengubah konfigurasi.
+
+      document.getElementById("sb-modal-cancel").addEventListener("click", () => {
+        document.getElementById("supabase-modal").classList.add("hidden");
+      });
+
+      document.getElementById("sb-modal-save").addEventListener("click", async () => {
+        const urlVal = document.getElementById("sb-url-input").value.trim().replace(/\/+$/, "");
+        const keyVal = document.getElementById("sb-key-input").value.trim();
+        if (!urlVal || !urlVal.startsWith("https://")) {
+          showToast("Masukkan Project URL Supabase yang valid (diawali https://).", true);
+          return;
+        }
+        localStorage.setItem(STORAGE_KEYS.SB_URL, urlVal);
+        if (keyVal) localStorage.setItem(STORAGE_KEYS.SB_KEY, keyVal);
+
+        document.getElementById("supabase-modal").classList.add("hidden");
+        if (initSupabaseClient()) {
+          await pullMastersFromCloud();
+          await pullDayFromCloud(currentDate);
+          renderActiveTabView();
+          showToast("Terhubung ke server Supabase!");
+        }
+      });
+
+      document.getElementById("sb-sync-now").addEventListener("click", async () => {
+        if (!sbClient) {
+          showToast("Koneksi Supabase belum aktif.", true);
+          return;
+        }
+        await syncMastersToCloud();
+        await syncDayToCloud(currentDate);
+        showToast("Data berhasil disinkronkan ke Supabase!");
+      });
 
       window.addEventListener("online", () => {
         if (sbClient) {
@@ -2751,127 +2796,6 @@
               renderOrderTab();
             }
             showToast(`Contoh data ${label} berhasil dimuat!`);
-          }
-        );
-      });
-
-      // Reset seluruh angka pada tiga tabel dengan verifikasi password.
-      document.getElementById("btn-reset-all-numbers").addEventListener("click", () => {
-        const enteredPassword = window.prompt("Masukkan password untuk Reset Semua Angka:");
-        if (enteredPassword === null) return;
-        if (enteredPassword !== "palkon99") {
-          showToast("Password salah. Reset dibatalkan.", true);
-          return;
-        }
-
-        openConfirmModal(
-          "Reset Semua Angka?",
-          `Semua angka List Menu Keluar, Stock Opname, dan jumlah List Order Supplier pada tanggal ${formatDateIndo(currentDate)} akan menjadi 0. Nama menu, nama barang, supplier, dan batas minimum stok tetap dipertahankan.`,
-          async () => {
-            const zeroMenuCounts = {};
-            masterMenus.forEach((menu) => { zeroMenuCounts[menu] = { pagi: 0, sore: 0 }; });
-            const zeroStockEntries = {};
-            stockMaster.forEach((item) => {
-              zeroStockEntries[item.id] = { awal: "0", tambahan: "0", sisa: "0" };
-            });
-            dayData = { menuCounts: zeroMenuCounts, stockEntries: zeroStockEntries };
-            dayOrders = dayOrders.map((order) => ({ ...order, qty: 0, done: false, note: "" }));
-
-            localStorage.setItem(STORAGE_KEYS.DAY_PREFIX + currentDate, JSON.stringify(dayData));
-            localStorage.setItem(STORAGE_KEYS.ORDERS_PREFIX + currentDate, JSON.stringify(dayOrders));
-            updateOrderBadge();
-            renderMenuTab();
-            renderStockTab();
-            renderOrderTab();
-
-            if (sbClient && navigator.onLine) {
-              setCloudStatus("syncing", "↻ Menyimpan reset...");
-              const savedToServer = await syncDayToCloud(currentDate);
-              if (!savedToServer) {
-                showToast("Angka sudah 0 di perangkat ini, tetapi gagal tersimpan ke server. Periksa izin tabel Supabase.", true);
-                return;
-              }
-            } else {
-              setCloudStatus("error", "● Reset lokal saja");
-              showToast("Angka di perangkat ini sudah 0, tetapi belum tersimpan ke server karena Supabase/internet tidak terhubung.", true);
-              return;
-            }
-            showToast("Berhasil! Angka pada List Menu, Stock Opname, dan List Order Supplier sudah direset menjadi 0 dan dikirim ke server.");
-          }
-        );
-      });
-
-      // Hapus seluruh data transaksi untuk bulan dari tanggal yang sedang dipilih.
-      document.getElementById("btn-delete-month-data").addEventListener("click", () => {
-        const enteredPassword = window.prompt("Masukkan password untuk Hapus Data Bulanan:");
-        if (enteredPassword === null) return;
-        if (enteredPassword !== "palkon99") {
-          showToast("Password salah. Penghapusan dibatalkan.", true);
-          return;
-        }
-
-        const monthKey = currentDate.slice(0, 7);
-        const [year, month] = monthKey.split("-").map(Number);
-        const firstDay = `${monthKey}-01`;
-        const lastDay = `${monthKey}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`;
-        const monthLabel = new Date(year, month - 1, 1).toLocaleDateString("id-ID", { month: "long", year: "numeric" });
-
-        openConfirmModal(
-          `Hapus Semua Data Bulan ${monthLabel}?`,
-          `Seluruh data transaksi List Menu Keluar, Stock Opname, dan List Order Supplier dari ${firstDay} sampai ${lastDay} akan dihapus dari server dan cache perangkat. Daftar master menu, barang, supplier, serta pengaturannya tidak dihapus. Tindakan ini tidak dapat dibatalkan.`,
-          async () => {
-            if (!sbClient || !navigator.onLine) {
-              showToast("Tidak dapat menghapus data bulanan: hubungkan aplikasi ke Supabase dan internet terlebih dahulu.", true);
-              return;
-            }
-            const btn = document.getElementById("btn-delete-month-data");
-            const originalText = btn.textContent;
-            btn.disabled = true;
-            btn.textContent = "Menghapus data bulanan...";
-            try {
-              if (syncDebounceTimer) { clearTimeout(syncDebounceTimer); syncDebounceTimer = null; }
-              const [{ error: logDeleteError }, { error: orderDeleteError }] = await Promise.all([
-                sbClient.from("kitchen_daily_logs").delete().gte("log_date", firstDay).lte("log_date", lastDay),
-                sbClient.from("kitchen_daily_orders").delete().gte("log_date", firstDay).lte("log_date", lastDay)
-              ]);
-              if (logDeleteError) throw logDeleteError;
-              if (orderDeleteError) throw orderDeleteError;
-
-              // Hapus cache lokal untuk bulan yang sama; data master tetap aman.
-              const keysToRemove = [];
-              for (let i = 0; i < localStorage.length; i++) {
-                const key = localStorage.key(i);
-                if (!key) continue;
-                if (key.startsWith(STORAGE_KEYS.DAY_PREFIX) || key.startsWith(STORAGE_KEYS.ORDERS_PREFIX)) {
-                  const datePart = key.startsWith(STORAGE_KEYS.DAY_PREFIX)
-                    ? key.slice(STORAGE_KEYS.DAY_PREFIX.length)
-                    : key.slice(STORAGE_KEYS.ORDERS_PREFIX.length);
-                  if (datePart.startsWith(monthKey)) keysToRemove.push(key);
-                }
-              }
-              keysToRemove.forEach((key) => localStorage.removeItem(key));
-              localStorage.setItem(STORAGE_KEYS.DELETED_MONTH_PREFIX + monthKey, "1");
-
-              if (currentDate.startsWith(monthKey)) {
-                dayData = { menuCounts: {}, stockEntries: {} };
-                dayOrders = [];
-                localStorage.setItem(STORAGE_KEYS.DAY_PREFIX + currentDate, JSON.stringify(dayData));
-                localStorage.setItem(STORAGE_KEYS.ORDERS_PREFIX + currentDate, JSON.stringify(dayOrders));
-                updateOrderBadge();
-                renderMenuTab();
-                renderStockTab();
-                renderOrderTab();
-              }
-              setCloudStatus("synced", "● Data bulanan dihapus dari server");
-              showToast(`Berhasil menghapus seluruh data transaksi ${monthLabel} dari server dan cache perangkat.`);
-            } catch (error) {
-              console.error("Gagal menghapus data bulanan:", error);
-              showToast("Gagal menghapus seluruh data bulanan dari server. Periksa izin DELETE/RLS pada kedua tabel Supabase.", true);
-              setCloudStatus("error", "● Gagal Hapus Data Bulanan");
-            } finally {
-              btn.disabled = false;
-              btn.textContent = originalText;
-            }
           }
         );
       });
