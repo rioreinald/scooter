@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scooter-kitchen-v2';
+const CACHE_NAME = 'scooter-kitchen-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -24,6 +24,10 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  const url = event.request.url || '';
+  if (url.includes('supabase.co') || event.request.method !== 'GET') {
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
