@@ -153,6 +153,7 @@
         <button id="admin-unlock-pagi" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-sky-50 border border-sky-200 font-bold text-sky-900">🔓 Buka Kunci Shift Pagi (tanggal terpilih)</button>
         <button id="admin-unlock-malam" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 font-bold text-amber-900">🔓 Buka Kunci Shift Malam (tanggal terpilih)</button>
         <button id="admin-month-report" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-indigo-50 border border-indigo-200 font-bold text-indigo-900">📊 Rekapitulasi Data Bulanan</button>
+        <button id="admin-logout" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-slate-100 border border-slate-300 font-bold text-slate-800">Keluar dari Mode Admin</button>
         <button id="admin-delete-month" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-red-900 text-white font-bold">🗑 Hapus Data Bulanan dari Server</button>
         <p class="text-[11px] text-slate-500">Data master menu, bahan, dan supplier tidak ikut dihapus.</p>
       </div>
@@ -878,6 +879,32 @@
     }
 
     const KITCHEN_ADMIN_PASSWORD = "palkon99";
+    let kitchenAdminAuthenticated = false;
+
+    function isPastSelectedDate() {
+      return currentDate < getTodayLocalDate();
+    }
+
+    // Untuk menu: izin diperiksa per shift. Untuk Stock/Order: kedua shift harus
+    // terbuka agar pengguna biasa dapat mengubah data harian.
+    function canEditDailyData(shift = null) {
+      if (kitchenAdminAuthenticated) return true;
+      if (isPastSelectedDate()) return false;
+      const locks = getShiftLocks();
+      if (shift) return !locks[shift];
+      return !(locks.pagi && locks.sore);
+    }
+
+    function requireDailyEditPermission(shift = null) {
+      if (canEditDailyData(shift)) return true;
+      const reason = isPastSelectedDate()
+        ? "Tanggal yang sudah lewat hanya dapat diedit oleh admin."
+        : (shift && getShiftLocks()[shift]
+          ? `Shift ${shift === "pagi" ? "Pagi" : "Malam"} terkunci. Hanya admin yang dapat mengeditnya.`
+          : "Kedua shift sudah terkunci. Hanya admin yang dapat mengedit data hari ini.");
+      showToast(reason, true);
+      return false;
+    }
 
     async function resetAllNumbersForSelectedDay() {
       if (!confirm(`Reset seluruh angka Menu Keluar, Stock Opname, dan List Order Supplier pada ${formatDateIndo(currentDate)}?`)) return;
@@ -1030,12 +1057,21 @@
       document.getElementById("kitchen-admin-modal").classList.add("hidden");
     }
 
+    function logoutKitchenAdmin() {
+      kitchenAdminAuthenticated = false;
+      closeKitchenAdmin();
+      renderActiveTabView();
+      showToast("Mode admin telah dinonaktifkan.");
+    }
+
     function authenticateKitchenAdmin() {
       const value = document.getElementById("admin-password-input").value;
       if (value !== KITCHEN_ADMIN_PASSWORD) {
         document.getElementById("admin-password-error").classList.remove("hidden");
         return;
       }
+      kitchenAdminAuthenticated = true;
+      renderActiveTabView();
       document.getElementById("admin-login-panel").classList.add("hidden");
       document.getElementById("admin-actions-panel").classList.remove("hidden");
       document.getElementById("admin-login-desc").textContent = `Akses admin terbuka untuk tanggal ${formatDateIndo(currentDate)}.`;
@@ -1345,6 +1381,7 @@
     }
 
     function saveDayData() {
+      if (!requireDailyEditPermission()) return;
       try {
         localStorage.setItem(STORAGE_KEYS.DAY_PREFIX + currentDate, JSON.stringify(dayData));
         scheduleDayCloudSync(currentDate);
@@ -1354,6 +1391,7 @@
     }
 
     function saveOrders() {
+      if (!requireDailyEditPermission()) return;
       try {
         localStorage.setItem(STORAGE_KEYS.ORDERS_PREFIX + currentDate, JSON.stringify(dayOrders));
         updateOrderBadge();
@@ -1488,6 +1526,7 @@
     }
 
     async function saveAndLockShift(shift) {
+      if (!requireDailyEditPermission(shift)) return;
       const locks = getShiftLocks();
       if (!sbClient || !navigator.onLine) {
         showToast("Tidak dapat mengunci shift: koneksi server belum aktif.", true);
@@ -1513,7 +1552,8 @@
 
     window.adjustMenuTally = function(encodedName, shift, delta) {
       const name = decodeURIComponent(encodedName);
-      if (getShiftLocks()[shift]) {
+      if (!requireDailyEditPermission(shift)) return;
+      if (getShiftLocks()[shift] && !kitchenAdminAuthenticated) {
         showToast(`Shift ${shift === 'pagi' ? 'Pagi' : 'Malam'} sudah dikunci.`, true);
         return;
       }
@@ -1532,10 +1572,12 @@
       const locks = getShiftLocks();
       const pagiBtn = document.getElementById("btn-save-shift-pagi");
       const malamBtn = document.getElementById("btn-save-shift-malam");
-      if (pagiBtn) { pagiBtn.disabled = locks.pagi; pagiBtn.textContent = locks.pagi ? "🔒 Shift Pagi Terkunci" : "☁ Simpan Shift Pagi"; pagiBtn.classList.toggle("opacity-60", locks.pagi); }
-      if (malamBtn) { malamBtn.disabled = locks.sore; malamBtn.textContent = locks.sore ? "🔒 Shift Malam Terkunci" : "☁ Simpan Shift Malam"; malamBtn.classList.toggle("opacity-60", locks.sore); }
+      const canPagi = canEditDailyData("pagi");
+      const canMalam = canEditDailyData("sore");
+      if (pagiBtn) { pagiBtn.disabled = !canPagi || locks.pagi; pagiBtn.textContent = locks.pagi ? (kitchenAdminAuthenticated ? "🔓 Admin: Buka Kunci Pagi" : "🔒 Shift Pagi Terkunci") : "☁ Simpan Shift Pagi"; pagiBtn.classList.toggle("opacity-60", pagiBtn.disabled); }
+      if (malamBtn) { malamBtn.disabled = !canMalam || locks.sore; malamBtn.textContent = locks.sore ? (kitchenAdminAuthenticated ? "🔓 Admin: Buka Kunci Malam" : "🔒 Shift Malam Terkunci") : "☁ Simpan Shift Malam"; malamBtn.classList.toggle("opacity-60", malamBtn.disabled); }
       const lockStatus = document.getElementById("shift-lock-status");
-      if (lockStatus) lockStatus.textContent = `Shift Pagi: ${locks.pagi ? "TERKUNCI" : "Terbuka"}  •  Shift Malam: ${locks.sore ? "TERKUNCI" : "Terbuka"} • Tanggal baru otomatis mulai terbuka.`;
+      if (lockStatus) lockStatus.textContent = `${isPastSelectedDate() ? "TANGGAL LAMPAU — hanya admin dapat mengedit. " : ""}Shift Pagi: ${locks.pagi ? "TERKUNCI" : "Terbuka"}  •  Shift Malam: ${locks.sore ? "TERKUNCI" : "Terbuka"}${kitchenAdminAuthenticated ? " • MODE ADMIN AKTIF" : " • Edit data terkunci memerlukan admin"}.`;
       let totPagi = 0;
       let totSore = 0;
       masterMenus.forEach((m) => {
@@ -1572,26 +1614,26 @@
             <td class="py-2 px-2 sm:px-3 border-r border-slate-200">
               <div class="flex items-center justify-between gap-2 bg-sky-50/70 border border-sky-100 rounded-xl p-1.5">
                 <div onclick="adjustMenuTally('${enc}', 'pagi', 1)" title="${locks.pagi ? 'Shift Pagi terkunci' : 'Ketuk untuk +1 Pagi'}"
-                  class="tally-tap flex-1 min-h-[34px] flex items-center justify-between gap-2 px-2 py-1 rounded-lg ${locks.pagi ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer active:scale-[0.99]'}">
+                  class="tally-tap flex-1 min-h-[34px] flex items-center justify-between gap-2 px-2 py-1 rounded-lg ${!canPagi ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer active:scale-[0.99]'}">
                   ${buildTallySVG(p)}
                   <span class="text-xs font-extrabold ${p > 0 ? 'bg-sky-600 text-white' : 'bg-slate-200 text-slate-500'} px-2 py-0.5 rounded-md min-w-[24px] text-center">${p}</span>
                 </div>
                 <div class="no-print flex items-center gap-1 shrink-0">
-                  <button type="button" ${locks.pagi ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'pagi', -1)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-300 font-extrabold text-base flex items-center justify-center disabled:opacity-40">−</button>
-                  <button type="button" ${locks.pagi ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'pagi', 1)" class="w-10 h-9 sm:w-11 sm:h-10 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-base flex items-center justify-center disabled:opacity-40">+1</button>
+                  <button type="button" ${!canPagi ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'pagi', -1)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-300 font-extrabold text-base flex items-center justify-center disabled:opacity-40">−</button>
+                  <button type="button" ${!canPagi ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'pagi', 1)" class="w-10 h-9 sm:w-11 sm:h-10 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-base flex items-center justify-center disabled:opacity-40">+1</button>
                 </div>
               </div>
             </td>
             <td class="py-2 px-2 sm:px-3 border-r border-slate-200">
               <div class="flex items-center justify-between gap-2 bg-amber-50/70 border border-amber-100 rounded-xl p-1.5">
                 <div onclick="adjustMenuTally('${enc}', 'sore', 1)" title="${locks.sore ? 'Shift Malam terkunci' : 'Ketuk untuk +1 Malam'}"
-                  class="tally-tap flex-1 min-h-[34px] flex items-center justify-between gap-2 px-2 py-1 rounded-lg ${locks.sore ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer active:scale-[0.99]'}">
+                  class="tally-tap flex-1 min-h-[34px] flex items-center justify-between gap-2 px-2 py-1 rounded-lg ${!canMalam ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer active:scale-[0.99]'}">
                   ${buildTallySVG(s)}
                   <span class="text-xs font-extrabold ${s > 0 ? 'bg-amber-600 text-white' : 'bg-slate-200 text-slate-500'} px-2 py-0.5 rounded-md min-w-[24px] text-center">${s}</span>
                 </div>
                 <div class="no-print flex items-center gap-1 shrink-0">
-                  <button type="button" ${locks.sore ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'sore', -1)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-300 font-extrabold text-base flex items-center justify-center disabled:opacity-40">−</button>
-                  <button type="button" ${locks.sore ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'sore', 1)" class="w-10 h-9 sm:w-11 sm:h-10 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-base flex items-center justify-center disabled:opacity-40">+1</button>
+                  <button type="button" ${!canMalam ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'sore', -1)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-300 font-extrabold text-base flex items-center justify-center disabled:opacity-40">−</button>
+                  <button type="button" ${!canMalam ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'sore', 1)" class="w-10 h-9 sm:w-11 sm:h-10 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-base flex items-center justify-center disabled:opacity-40">+1</button>
                 </div>
               </div>
             </td>
@@ -1721,6 +1763,7 @@
 
     function renderStockTab() {
       updateLowStockBannerAndCounters();
+      const stockEditable = canEditDailyData();
 
       const q = searchQuery.trim().toLowerCase();
       const rows = [];
@@ -1749,13 +1792,13 @@
 
             <td class="py-2 px-1.5 border-r border-slate-200 text-center">
               <input type="number" inputmode="numeric" value="${calc.hasAwal ? calc.awalNum : ''}" placeholder="0"
-                oninput="onStockInput('${item.id}', 'awal', this.value)"
+                oninput="onStockInput('${item.id}', 'awal', this.value)" ${stockEditable ? "" : "disabled"}
                 class="w-16 sm:w-20 px-2 py-2 rounded-lg border border-slate-300 bg-white text-center font-bold text-sm text-slate-900 focus:ring-2 focus:ring-amber-500 focus:outline-none" />
             </td>
 
             <td class="py-2 px-1.5 border-r border-slate-200 text-center">
               <input type="number" inputmode="numeric" value="${calc.hasTambahan && calc.tambahanNum !== 0 ? calc.tambahanNum : (calc.entry.tambahan === 0 ? 0 : '')}" placeholder="-"
-                oninput="onStockInput('${item.id}', 'tambahan', this.value)"
+                oninput="onStockInput('${item.id}', 'tambahan', this.value)" ${stockEditable ? "" : "disabled"}
                 class="w-16 sm:w-20 px-2 py-2 rounded-lg border border-slate-300 bg-sky-50/60 text-center font-bold text-sm text-sky-900 focus:ring-2 focus:ring-sky-500 focus:outline-none" />
             </td>
 
@@ -1765,13 +1808,13 @@
 
             <td class="py-2 px-1.5 border-r border-slate-200 text-center">
               <input type="number" inputmode="numeric" id="stock-sisa-${item.id}" value="${calc.hasSisa ? calc.sisaNum : ''}" placeholder="0"
-                oninput="onStockInput('${item.id}', 'sisa', this.value)"
+                oninput="onStockInput('${item.id}', 'sisa', this.value)" ${stockEditable ? "" : "disabled"}
                 class="w-16 sm:w-20 px-2 py-2 rounded-lg border ${sisaInputClass} text-center font-black text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" />
             </td>
 
             <td class="py-2 px-1.5 border-r border-slate-200 text-center bg-rose-50/40">
               <input type="number" inputmode="numeric" min="0" value="${calc.limitMin}"
-                onchange="onLimitMinChange('${item.id}', this.value)"
+                onchange="onLimitMinChange('${item.id}', this.value)" ${stockEditable ? "" : "disabled"}
                 title="Batas stok terendah untuk item ini"
                 class="w-14 sm:w-16 px-1.5 py-1.5 rounded-lg border border-rose-300 bg-white text-center font-extrabold text-xs text-rose-800 focus:ring-2 focus:ring-rose-500 focus:outline-none" />
             </td>
@@ -1795,6 +1838,7 @@
     }
 
     window.onStockInput = function(stockId, field, value) {
+      if (!requireDailyEditPermission()) { renderStockTab(); return; }
       const item = stockMaster.find((x) => x.id === stockId);
       if (!item) return;
 
@@ -1836,6 +1880,7 @@
     };
 
     window.onLimitMinChange = function(stockId, value) {
+      if (!requireDailyEditPermission()) { renderStockTab(); return; }
       const item = stockMaster.find((x) => x.id === stockId);
       if (!item) return;
       item.limitMin = Math.max(0, Number(value) || 0);
@@ -1874,7 +1919,7 @@
       return unitSelect.value || "pcs";
     }
 
-    function buildUnitSelectHTML(orderId, currentUnit) {
+    function buildUnitSelectHTML(orderId, currentUnit, disabled = false) {
       const normalized = String(currentUnit || "pcs").trim();
       const hasPreset = ORDER_UNIT_OPTIONS.includes(normalized);
       const optionsHtml = ORDER_UNIT_OPTIONS.map(
@@ -1886,7 +1931,7 @@
         : "";
 
       return `
-        <select aria-label="Ubah satuan" onchange="onOrderChange('${orderId}', 'unit', this.value)"
+        <select aria-label="Ubah satuan" ${disabled ? "disabled" : ""} onchange="onOrderChange('${orderId}', 'unit', this.value)"
           class="px-1.5 py-1 rounded-lg border border-slate-300 bg-white text-[11px] font-bold text-slate-700 focus:ring-2 focus:ring-amber-500 focus:outline-none">
           ${customOption}
           ${optionsHtml}
@@ -1896,6 +1941,7 @@
     }
 
     window.promptRenameSupplier = function(encodedOldName) {
+      if (!requireDailyEditPermission()) return;
       const oldName = decodeURIComponent(encodedOldName);
       const modalEl = document.getElementById("add-modal");
       delete modalEl.dataset.editingOrderUnitId;
@@ -1941,6 +1987,7 @@
     };
 
     window.onOrderChange = function(orderId, field, value) {
+      if (!requireDailyEditPermission()) { renderOrderTab(); return; }
       const item = dayOrders.find((o) => o.id === orderId);
       if (!item) return;
 
@@ -1975,6 +2022,7 @@
     };
 
     window.deleteOrderItem = function(orderId) {
+      if (!requireDailyEditPermission()) return;
       dayOrders = dayOrders.filter((o) => o.id !== orderId);
       saveOrders();
       renderOrderTab();
@@ -1983,6 +2031,8 @@
 
     function renderOrderTab() {
       updateOrderBadge();
+      const orderEditable = canEditDailyData();
+      ["order-input-supplier", "order-input-name", "order-input-qty", "order-input-unit", "order-input-custom-unit", "btn-submit-order-item", "btn-add-item"].forEach(id => { const el=document.getElementById(id); if(el) el.disabled = !orderEditable; });
 
       const selectEl = document.getElementById("order-input-supplier");
       const prevSelectVal = selectEl.value;
@@ -2042,7 +2092,7 @@
               <tr class="${ord.done ? 'bg-emerald-50/50' : 'bg-white hover:bg-slate-50'} transition-colors">
                 <td class="py-2 px-2 border-r border-slate-200 text-center text-xs font-bold text-slate-500">${idx + 1}</td>
                 <td class="py-2 px-2 border-r border-slate-200 text-center">
-                  <input type="checkbox" ${ord.done ? 'checked' : ''} onchange="onOrderChange('${ord.id}', 'done', this.checked)"
+                  <input type="checkbox" ${ord.done ? 'checked' : ''} ${orderEditable ? "" : "disabled"} onchange="onOrderChange('${ord.id}', 'done', this.checked)"
                     aria-label="Tandai OK"
                     class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
                 </td>
@@ -2051,17 +2101,17 @@
                 </td>
                 <td class="py-2 px-2 border-r border-slate-200 text-center">
                   <div class="inline-flex items-center justify-center gap-1">
-                    <input type="number" min="1" value="${ord.qty}" onchange="onOrderChange('${ord.id}', 'qty', this.value)"
+                    <input type="number" min="1" value="${ord.qty}" onchange="onOrderChange('${ord.id}', 'qty', this.value)" ${orderEditable ? "" : "disabled"}
                       class="w-14 px-1.5 py-1 rounded-lg border border-slate-300 text-center text-xs sm:text-sm font-extrabold text-slate-900" />
-                    ${buildUnitSelectHTML(ord.id, ord.unit)}
+                    ${buildUnitSelectHTML(ord.id, ord.unit, !orderEditable)}
                   </div>
                 </td>
                 <td class="py-2 px-2 border-r border-slate-200">
-                  <input type="text" value="${escapeHtml(ord.note || '')}" placeholder="Catatan..." onchange="onOrderChange('${ord.id}', 'note', this.value)"
+                  <input type="text" value="${escapeHtml(ord.note || '')}" placeholder="Catatan..." onchange="onOrderChange('${ord.id}', 'note', this.value)" ${orderEditable ? "" : "disabled"}
                     class="w-full px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-700 focus:bg-white focus:border-amber-500 focus:outline-none" />
                 </td>
                 <td class="py-2 px-2 text-center no-print">
-                  <button type="button" onclick="deleteOrderItem('${ord.id}')" title="Hapus item order"
+                  <button type="button" onclick="deleteOrderItem('${ord.id}')" ${orderEditable ? "" : "disabled"} title="Hapus item order"
                     class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold transition">
                     ✕
                   </button>
@@ -2645,6 +2695,7 @@
       document.getElementById("admin-unlock-pagi").addEventListener("click", async () => { await adminUnlockShift("pagi"); });
       document.getElementById("admin-unlock-malam").addEventListener("click", async () => { await adminUnlockShift("sore"); });
       document.getElementById("admin-month-report").addEventListener("click", openMonthlyReport);
+      document.getElementById("admin-logout").addEventListener("click", logoutKitchenAdmin);
       document.getElementById("monthly-report-close").addEventListener("click", () => document.getElementById("monthly-report-modal").classList.add("hidden"));
       document.getElementById("monthly-report-load").addEventListener("click", loadMonthlyReport);
       document.getElementById("monthly-report-excel").addEventListener("click", exportMonthlyExcel);
@@ -2754,6 +2805,7 @@
 
       // Add / Edit Modal
       document.getElementById("btn-add-item").addEventListener("click", () => {
+        if (!requireDailyEditPermission()) return;
         const isStock = activeTab === "stock";
         const isOrder = activeTab === "order";
         const modalEl = document.getElementById("add-modal");
@@ -2791,6 +2843,7 @@
       });
 
       document.getElementById("add-modal-save").addEventListener("click", () => {
+        if (!requireDailyEditPermission()) return;
         const modalEl = document.getElementById("add-modal");
         const editingSup = modalEl.dataset.editingSupplier;
         const editingUnitOrderId = modalEl.dataset.editingOrderUnitId;
@@ -2883,6 +2936,7 @@
       });
 
       document.getElementById("btn-submit-order-item").addEventListener("click", () => {
+        if (!requireDailyEditPermission()) return;
         const supplier = document.getElementById("order-input-supplier").value || suppliersList[0] || "Supplier Umum";
         const name = document.getElementById("order-input-name").value.trim();
         const qty = Math.max(1, Number(document.getElementById("order-input-qty").value) || 1);
@@ -2974,6 +3028,7 @@
 
       // Load Sample Data (13 Nov 2026)
       document.getElementById("btn-load-sample").addEventListener("click", () => {
+        if (!requireDailyEditPermission()) return;
         const label = activeTab === "menu"
           ? "List Menu Keluar"
           : (activeTab === "stock" ? "Stock Opname Kitchen" : "List Order Supplier");
