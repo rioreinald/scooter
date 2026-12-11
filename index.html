@@ -357,6 +357,10 @@
     <!-- VIEW 1: LIST MENU KELUAR KITCHEN (TALLY MARKS / GARIS LIDI)         -->
     <!-- =================================================================== -->
     <section id="view-menu" class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
+      <div class="no-print flex flex-col sm:flex-row gap-2 p-3 border-b border-slate-200 bg-slate-50">
+        <button type="button" id="btn-save-pagi" class="flex-1 px-4 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-sm shadow-sm">☁ Simpan Shift Pagi ke Server</button>
+        <button type="button" id="btn-save-malam" class="flex-1 px-4 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm shadow-sm">☁ Simpan Shift Malam ke Server</button>
+      </div>
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead>
@@ -367,7 +371,7 @@
                 Pagi <span class="hidden sm:inline font-normal text-slate-300 text-xs">(07.30)</span>
               </th>
               <th class="py-3 px-2 sm:px-4 border-r border-slate-700 text-center min-w-[185px] sm:min-w-[240px]">
-                Sore <span class="hidden sm:inline font-normal text-slate-300 text-xs">(15.30)</span>
+                Malam <span class="hidden sm:inline font-normal text-slate-300 text-xs">(15.30)</span>
               </th>
               <th class="py-3 px-2 sm:px-3 text-center w-16 sm:w-24 bg-slate-900">Total</th>
             </tr>
@@ -580,7 +584,7 @@
         </div>
         <div class="h-7 w-px bg-slate-700"></div>
         <div class="text-center">
-          <div class="text-[10px] sm:text-xs text-slate-400 uppercase font-semibold">Total Sore</div>
+          <div class="text-[10px] sm:text-xs text-slate-400 uppercase font-semibold">Total Malam</div>
           <div id="sum-sore" class="text-base sm:text-xl font-black text-amber-400">0</div>
         </div>
         <div class="h-7 w-px bg-slate-700"></div>
@@ -658,6 +662,7 @@
 
     let sbClient = null;
     let syncDebounceTimer = null;
+    let kitchenRealtimeChannel = null;
 
     function getSupabaseConfig() {
       const savedUrl = (localStorage.getItem(STORAGE_KEYS.SB_URL) || "").trim();
@@ -699,6 +704,77 @@
       sbClient = null;
       setCloudStatus("error", "● Offline / Gagal Init");
       return false;
+    }
+
+    function startKitchenRealtime() {
+      if (!sbClient) return;
+      if (kitchenRealtimeChannel) {
+        sbClient.removeChannel(kitchenRealtimeChannel);
+        kitchenRealtimeChannel = null;
+      }
+      kitchenRealtimeChannel = sbClient
+        .channel("kitchen-daily-live-sync")
+        .on("postgres_changes", { event: "*", schema: "public", table: "kitchen_daily_logs" }, (payload) => {
+          const row = payload.new;
+          if (!row || row.log_date !== currentDate) return;
+          dayData = { menuCounts: row.menu_counts || {}, stockEntries: row.stock_entries || {} };
+          localStorage.setItem(STORAGE_KEYS.DAY_PREFIX + currentDate, JSON.stringify(dayData));
+          renderActiveTabView();
+          setCloudStatus("synced", "● Data terbaru dari pengguna lain");
+        })
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") setCloudStatus("synced", "● Live Sync Aktif");
+        });
+    }
+
+    async function saveShiftToServer(shift) {
+      if (!sbClient || !navigator.onLine) {
+        showToast("Tidak terhubung ke server. Periksa koneksi Supabase/internet.", true);
+        return;
+      }
+      const button = document.getElementById(shift === "pagi" ? "btn-save-pagi" : "btn-save-malam");
+      const originalText = button.textContent;
+      button.disabled = true;
+      button.textContent = "Menyimpan ke server...";
+      try {
+        const dbField = shift === "pagi" ? "pagi" : "sore";
+        const { data: latestRow, error: readError } = await sbClient
+          .from("kitchen_daily_logs").select("menu_counts, stock_entries")
+          .eq("log_date", currentDate).maybeSingle();
+        if (readError) throw readError;
+        const mergedCounts = { ...(latestRow?.menu_counts || {}) };
+        const allMenuNames = new Set([
+          ...Object.keys(mergedCounts),
+          ...Object.keys(dayData.menuCounts || {})
+        ]);
+        allMenuNames.forEach((name) => {
+          const current = { ...(mergedCounts[name] || {}) };
+          const localValue = Number(dayData.menuCounts?.[name]?.[dbField] || 0);
+          if (localValue > 0) current[dbField] = localValue;
+          else delete current[dbField];
+          if ((Number(current.pagi) || 0) === 0 && (Number(current.sore) || 0) === 0) delete mergedCounts[name];
+          else mergedCounts[name] = current;
+        });
+        const { error } = await sbClient.from("kitchen_daily_logs").upsert({
+          log_date: currentDate,
+          menu_counts: mergedCounts,
+          stock_entries: latestRow?.stock_entries || dayData.stockEntries || {},
+          updated_at: new Date().toISOString()
+        }, { onConflict: "log_date" });
+        if (error) throw error;
+        dayData.menuCounts = mergedCounts;
+        dayData.stockEntries = latestRow?.stock_entries || dayData.stockEntries || {};
+        localStorage.setItem(STORAGE_KEYS.DAY_PREFIX + currentDate, JSON.stringify(dayData));
+        setCloudStatus("synced", "● Tersimpan di Server");
+        showToast(`Shift ${shift === "pagi" ? "Pagi" : "Malam"} tanggal ${formatDateIndo(currentDate)} berhasil disimpan. Perubahan dapat dilihat pengguna lain.`);
+      } catch (err) {
+        console.error("Simpan shift gagal:", err);
+        setCloudStatus("error", "● Gagal Simpan Server");
+        showToast("Gagal menyimpan ke server: " + (err.message || "periksa izin tabel Supabase."), true);
+      } finally {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
     }
 
     async function syncMastersToCloud() {
@@ -1041,6 +1117,7 @@
         await pullMastersFromCloud();
         await pullDayFromCloud(currentDate);
         renderActiveTabView();
+        startKitchenRealtime();
       }
     }
 
@@ -1310,7 +1387,7 @@
             </td>
             <td class="py-2 px-2 sm:px-3 border-r border-slate-200">
               <div class="flex items-center justify-between gap-2 bg-amber-50/70 border border-amber-100 rounded-xl p-1.5">
-                <div onclick="adjustMenuTally('${enc}', 'sore', 1)" title="Ketuk untuk +1 Sore"
+                <div onclick="adjustMenuTally('${enc}', 'sore', 1)" title="Ketuk untuk +1 Malam"
                   class="tally-tap flex-1 min-h-[34px] flex items-center justify-between gap-2 px-2 py-1 rounded-lg cursor-pointer active:scale-[0.99]">
                   ${buildTallySVG(s)}
                   <span class="text-xs font-extrabold ${s > 0 ? 'bg-amber-600 text-white' : 'bg-slate-200 text-slate-500'} px-2 py-0.5 rounded-md min-w-[24px] text-center">${s}</span>
@@ -2361,6 +2438,8 @@
      * =========================================================================
      */
     function bindEvents() {
+      document.getElementById("btn-save-pagi").addEventListener("click", () => saveShiftToServer("pagi"));
+      document.getElementById("btn-save-malam").addEventListener("click", () => saveShiftToServer("malam"));
       document.getElementById("tab-menu").addEventListener("click", () => switchTab("menu"));
       document.getElementById("tab-stock").addEventListener("click", () => switchTab("stock"));
       document.getElementById("tab-order").addEventListener("click", () => switchTab("order"));
@@ -2403,6 +2482,7 @@
           await pullMastersFromCloud();
           await pullDayFromCloud(currentDate);
           renderActiveTabView();
+          startKitchenRealtime();
           showToast("Terhubung ke server Supabase!");
         }
       });
