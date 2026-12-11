@@ -15,6 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <!-- html2canvas v1.4.1 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <!-- Supabase JS v2 -->
@@ -149,9 +150,21 @@
       <div id="admin-actions-panel" class="hidden space-y-2">
         <button id="admin-reset-shift" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 font-bold text-amber-900">↺ Reset Hari Ini (bagian yang sedang dibuka)</button>
         <button id="admin-reset-all" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 font-bold text-rose-800">Reset Semua Angka (tanggal terpilih)</button>
+        <button id="admin-unlock-pagi" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-sky-50 border border-sky-200 font-bold text-sky-900">🔓 Buka Kunci Shift Pagi (tanggal terpilih)</button>
+        <button id="admin-unlock-malam" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 font-bold text-amber-900">🔓 Buka Kunci Shift Malam (tanggal terpilih)</button>
+        <button id="admin-month-report" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-indigo-50 border border-indigo-200 font-bold text-indigo-900">📊 Rekapitulasi Data Bulanan</button>
         <button id="admin-delete-month" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-red-900 text-white font-bold">🗑 Hapus Data Bulanan dari Server</button>
         <p class="text-[11px] text-slate-500">Data master menu, bahan, dan supplier tidak ikut dihapus.</p>
       </div>
+    </div>
+  </div>
+
+  <div id="monthly-report-modal" class="no-print fixed inset-0 z-[70] hidden bg-slate-950/70 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
+    <div class="bg-white rounded-2xl max-w-6xl w-full mx-auto p-4 sm:p-6 shadow-2xl my-3">
+      <div class="flex items-center justify-between gap-3 mb-3"><h3 class="text-xl font-black">📊 Rekapitulasi Operasional Bulanan</h3><button id="monthly-report-close" class="text-2xl px-2">✕</button></div>
+      <div class="flex flex-wrap items-end gap-2 mb-4"><label class="text-sm font-bold">Pilih Bulan<input id="monthly-report-month" type="month" class="block mt-1 border rounded-xl p-2"></label><button id="monthly-report-load" class="bg-slate-900 text-white font-bold rounded-xl px-4 py-3">Tampilkan Rekap</button><button id="monthly-report-excel" class="bg-emerald-700 text-white font-bold rounded-xl px-4 py-3">Export Excel</button><button id="monthly-report-image" class="bg-purple-700 text-white font-bold rounded-xl px-4 py-3">Export Gambar Utuh</button></div>
+      <p id="monthly-report-status" class="text-sm text-slate-500 mb-3">Pilih bulan lalu tekan Tampilkan Rekap.</p>
+      <div id="monthly-report-content" class="overflow-x-auto"></div>
     </div>
   </div>
 
@@ -910,6 +923,90 @@
       updateOrderBadge();
       setCloudStatus("synced", "● Data bulanan terhapus");
       showToast(`Data transaksi bulan ${currentDate.slice(0, 7)} berhasil dihapus dari server.`);
+    }
+
+    async function adminUnlockShift(shift) {
+      const label = shift === "pagi" ? "Pagi" : "Malam";
+      if (!confirm(`Buka kembali kunci Shift ${label} untuk ${formatDateIndo(currentDate)}? Angka yang sudah tersimpan tidak dihapus.`)) return;
+      setShiftLockState(shift, false);
+      saveDayData();
+      renderMenuTab();
+      if (sbClient && navigator.onLine) {
+        if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+        await syncDayToCloud(currentDate);
+      }
+      showToast(`Kunci Shift ${label} berhasil dibuka.`);
+    }
+
+    let monthlyReportRows = [];
+    let monthlyReportMenuTotals = {};
+    function openMonthlyReport() {
+      document.getElementById("monthly-report-month").value = currentDate.slice(0,7);
+      document.getElementById("monthly-report-content").innerHTML = "";
+      document.getElementById("monthly-report-status").textContent = "Pilih bulan lalu tekan Tampilkan Rekap.";
+      document.getElementById("monthly-report-modal").classList.remove("hidden");
+    }
+    async function loadMonthlyReport() {
+      const ym = document.getElementById("monthly-report-month").value;
+      if (!/^\d{4}-\d{2}$/.test(ym)) { showToast("Pilih bulan terlebih dahulu.", true); return; }
+      const [yy, mm] = ym.split("-").map(Number);
+      const last = new Date(yy, mm, 0).getDate();
+      const start = `${ym}-01`, end = `${ym}-${String(last).padStart(2,"0")}`;
+      let logs = [], orders = [];
+      document.getElementById("monthly-report-status").textContent = "Mengambil data bulanan...";
+      if (sbClient && navigator.onLine) {
+        const [lr, or] = await Promise.all([
+          sbClient.from("kitchen_daily_logs").select("log_date,menu_counts,stock_entries").gte("log_date",start).lte("log_date",end).order("log_date"),
+          sbClient.from("kitchen_daily_orders").select("log_date,orders").gte("log_date",start).lte("log_date",end).order("log_date")
+        ]);
+        if (lr.error || or.error) { document.getElementById("monthly-report-status").textContent = "Gagal membaca data server. Periksa izin SELECT/RLS Supabase."; showToast("Gagal mengambil rekap bulanan dari server.",true); return; }
+        logs = lr.data || []; orders = or.data || [];
+      } else {
+        for (let d=1; d<=last; d++) {
+          const date = `${ym}-${String(d).padStart(2,"0")}`;
+          try { const v=JSON.parse(localStorage.getItem(STORAGE_KEYS.DAY_PREFIX+date)||"null"); if(v) logs.push({log_date:date,menu_counts:v.menuCounts||{},stock_entries:v.stockEntries||{}}); } catch(e){}
+          try { const v=JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS_PREFIX+date)||"null"); if(v) orders.push({log_date:date,orders:v}); } catch(e){}
+        }
+      }
+      const orderMap = Object.fromEntries(orders.map(x=>[x.log_date,Array.isArray(x.orders)?x.orders:[]]));
+      const menuTotals = {};
+      const rows = logs.map(row => {
+        const counts = row.menu_counts || {}; let pagi=0, malam=0;
+        Object.entries(counts).forEach(([name,v])=>{ if(name==="__shiftLocks" || !v || typeof v!=="object") return; const a=Number(v.pagi)||0,b=Number(v.sore)||0; pagi+=a; malam+=b; if(!menuTotals[name]) menuTotals[name]={pagi:0,malam:0,total:0}; menuTotals[name].pagi+=a; menuTotals[name].malam+=b; menuTotals[name].total+=a+b; });
+        const stock = row.stock_entries || {}; const stockCount=Object.keys(stock).length; const ord=orderMap[row.log_date]||[];
+        return {date:row.log_date,pagi,malam,total:pagi+malam,stockCount,orderCount:ord.length,lockedPagi:!!counts.__shiftLocks?.pagi,lockedMalam:!!counts.__shiftLocks?.sore,stock,orders:ord};
+      });
+      const totalPagi=rows.reduce((a,r)=>a+r.pagi,0), totalMalam=rows.reduce((a,r)=>a+r.malam,0), totalOrders=rows.reduce((a,r)=>a+r.orderCount,0);
+      monthlyReportRows = rows;
+      monthlyReportMenuTotals = menuTotals;
+      const menuRows = Object.entries(menuTotals).sort((a,b)=>b[1].total-a[1].total);
+      const stockDetails = rows.flatMap(r=>Object.entries(r.stock).map(([id,v])=>({date:r.date,id,...(v&&typeof v==="object"?v:{value:v})})));
+      const orderDetails = rows.flatMap(r=>r.orders.map(o=>({date:r.date,...o})));
+      const esc = v => escapeHtml(String(v ?? ""));
+      const table=(heads,body)=>`<div class="overflow-x-auto mb-5"><table class="w-full text-xs border-collapse"><thead><tr>${heads.map(h=>`<th class="bg-slate-900 text-white border p-2 text-left">${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+      const dailyBody=rows.map(r=>`<tr><td class="border p-2">${r.date}</td><td class="border p-2 text-right">${r.pagi}</td><td class="border p-2 text-right">${r.malam}</td><td class="border p-2 text-right font-bold">${r.total}</td><td class="border p-2 text-right">${r.stockCount}</td><td class="border p-2 text-right">${r.orderCount}</td><td class="border p-2">${r.lockedPagi?"Terkunci":"Terbuka"} / ${r.lockedMalam?"Terkunci":"Terbuka"}</td></tr>`).join("") || `<tr><td colspan="7" class="border p-3 text-center">Belum ada data pada bulan ini.</td></tr>`;
+      const menuBody=menuRows.map(([n,v])=>`<tr><td class="border p-2">${esc(n)}</td><td class="border p-2 text-right">${v.pagi}</td><td class="border p-2 text-right">${v.malam}</td><td class="border p-2 text-right font-bold">${v.total}</td></tr>`).join("");
+      const stockBody=stockDetails.map(x=>`<tr><td class="border p-2">${esc(x.date)}</td><td class="border p-2">${esc(x.id)}</td><td class="border p-2">${esc(x.awal??x.value??"")}</td><td class="border p-2">${esc(x.tambahan??"")}</td><td class="border p-2">${esc(x.sisa??x.akhir??"")}</td><td class="border p-2">${esc(x.unit??"")}</td></tr>`).join("");
+      const orderBody=orderDetails.map(x=>`<tr><td class="border p-2">${esc(x.date)}</td><td class="border p-2">${esc(x.supplier??"")}</td><td class="border p-2">${esc(x.name??x.item??x.nama??"")}</td><td class="border p-2">${esc(x.qty??x.jumlah??x.quantity??"")}</td><td class="border p-2">${esc(x.unit??"")}</td><td class="border p-2">${esc(x.note??x.catatan??"")}</td></tr>`).join("");
+      document.getElementById("monthly-report-content").innerHTML=`<div id="monthly-report-print" class="bg-white text-slate-900 p-3 sm:p-5 min-w-[760px]"><div class="text-center border-b-4 border-amber-400 pb-3 mb-4"><div class="font-black text-2xl">SCOOTER COFFEE • KITCHEN OPERATIONAL</div><div class="font-black text-xl mt-1">REKAPITULASI BULAN ${esc(ym)}</div><div class="text-xs text-slate-500">Dibuat ${new Date().toLocaleString("id-ID")}</div></div><div class="grid grid-cols-4 gap-2 mb-5">${[["Hari dengan data",rows.length],["Total Shift Pagi",totalPagi],["Total Shift Malam",totalMalam],["Total Menu Keluar",totalPagi+totalMalam],["Total Order",totalOrders],["Detail Stok",stockDetails.length]].map(([a,b])=>`<div class="border rounded-lg p-3"><div class="text-xs text-slate-500">${a}</div><div class="text-xl font-black">${b}</div></div>`).join("")}</div><h4 class="font-black mb-2">A. Rekap Harian</h4>${table(["Tanggal","Pagi","Malam","Total Menu","Item Stock","Order","Status Kunci Pagi / Malam"],dailyBody)}<h4 class="font-black mb-2">B. Rekap per Menu (akumulasi bulanan)</h4>${table(["Nama Menu","Pagi","Malam","Total"],menuBody)}<h4 class="font-black mb-2">C. Detail Stock Opname (data tersimpan)</h4>${table(["Tanggal","ID/Nama Item","Stock Awal","Tambahan","Sisa/Akhir","Unit"],stockBody||`<tr><td colspan="6" class="border p-3">Tidak ada detail stok.</td></tr>`)}<h4 class="font-black mb-2">D. Detail Order Supplier</h4>${table(["Tanggal","Supplier","Item","Jumlah","Unit","Catatan"],orderBody||`<tr><td colspan="6" class="border p-3">Tidak ada order.</td></tr>`)}</div>`;
+      document.getElementById("monthly-report-status").textContent=`Selesai: ${rows.length} hari berisi data, ${totalPagi+totalMalam} menu keluar, ${totalOrders} order. Sumber: ${sbClient&&navigator.onLine?"Supabase":"penyimpanan perangkat"}.`;
+    }
+    function exportMonthlyExcel() {
+      if (!monthlyReportRows.length) { showToast("Tampilkan rekap terlebih dahulu.",true); return; }
+      if (!window.XLSX) { showToast("Library Excel belum tersedia. Periksa internet.",true); return; }
+      const wb=XLSX.utils.book_new();
+      const daily=monthlyReportRows.map(r=>({Tanggal:r.date,"Shift Pagi":r.pagi,"Shift Malam":r.malam,"Total Menu":r.total,"Jumlah Item Stock":r.stockCount,"Jumlah Order":r.orderCount,"Kunci Pagi":r.lockedPagi?"Terkunci":"Terbuka","Kunci Malam":r.lockedMalam?"Terkunci":"Terbuka"}));
+      const menus=Object.entries(monthlyReportMenuTotals).map(([name,v])=>({Menu:name,Pagi:v.pagi,Malam:v.malam,Total:v.total}));
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(daily),"Rekap Harian"); XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(menus),"Rekap Menu");
+      const stocks=[],orders=[]; monthlyReportRows.forEach(r=>{Object.entries(r.stock).forEach(([id,v])=>stocks.push({Tanggal:r.date,Item:id,...(v&&typeof v==="object"?v:{Nilai:v})})); r.orders.forEach(o=>orders.push({Tanggal:r.date,...o}));});
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(stocks),"Stock Opname"); XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(orders),"Order Supplier");
+      XLSX.writeFile(wb,`Rekap_Kitchen_${document.getElementById("monthly-report-month").value}.xlsx`);
+    }
+    async function exportMonthlyImage() {
+      const el=document.getElementById("monthly-report-print"); if(!el){showToast("Tampilkan rekap terlebih dahulu.",true);return;}
+      if(typeof html2canvas!=="function"){showToast("Library gambar belum tersedia.",true);return;}
+      try { const canvas=await html2canvas(el,{scale:2,backgroundColor:"#ffffff",useCORS:true,windowWidth:Math.max(el.scrollWidth,1200),windowHeight:el.scrollHeight}); const a=document.createElement("a"); a.download=`Rekap_Kitchen_${document.getElementById("monthly-report-month").value}.png`; a.href=canvas.toDataURL("image/png"); a.click(); }
+      catch(e){console.error(e);showToast("Gambar terlalu panjang untuk kapasitas browser. Gunakan Export Excel untuk data lengkap.",true);}
     }
 
     function openKitchenAdmin() {
@@ -2537,6 +2634,13 @@
       document.getElementById("admin-reset-shift").addEventListener("click", resetTodayActiveSection);
       document.getElementById("admin-reset-all").addEventListener("click", async () => { await resetAllNumbersForSelectedDay(); closeKitchenAdmin(); });
       document.getElementById("admin-delete-month").addEventListener("click", async () => { await deleteSelectedMonthData(); closeKitchenAdmin(); });
+      document.getElementById("admin-unlock-pagi").addEventListener("click", async () => { await adminUnlockShift("pagi"); });
+      document.getElementById("admin-unlock-malam").addEventListener("click", async () => { await adminUnlockShift("sore"); });
+      document.getElementById("admin-month-report").addEventListener("click", openMonthlyReport);
+      document.getElementById("monthly-report-close").addEventListener("click", () => document.getElementById("monthly-report-modal").classList.add("hidden"));
+      document.getElementById("monthly-report-load").addEventListener("click", loadMonthlyReport);
+      document.getElementById("monthly-report-excel").addEventListener("click", exportMonthlyExcel);
+      document.getElementById("monthly-report-image").addEventListener("click", exportMonthlyImage);
       document.getElementById("btn-save-shift-pagi").addEventListener("click", () => saveAndLockShift("pagi"));
       document.getElementById("btn-save-shift-malam").addEventListener("click", () => saveAndLockShift("sore"));
       document.getElementById("tab-menu").addEventListener("click", () => switchTab("menu"));
