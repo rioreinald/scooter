@@ -680,7 +680,15 @@
      * CONSTANTS & INITIAL / SAMPLE DATA (SCOOTER COFFEE)
      * =========================================================================
      */
-    const DEFAULT_DATE = "2026-11-13";
+    // Tanggal default selalu mengikuti tanggal lokal perangkat saat halaman dibuka.
+    function getTodayLocalDate() {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, "0");
+      const day = String(now.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+    const SAMPLE_DATE = "2026-11-13";
     const STORAGE_KEYS = {
       MENUS: "sc_kitchen_menus_v1",
       STOCK_MASTER: "sc_kitchen_stock_master_v1",
@@ -1233,7 +1241,7 @@
      * =========================================================================
      */
     let activeTab = "menu"; // "menu" | "stock" | "order"
-    let currentDate = DEFAULT_DATE;
+    let currentDate = getTodayLocalDate();
     let masterMenus = [];
     let stockMaster = [];
     let suppliersList = [];
@@ -1313,7 +1321,7 @@
             menuCounts: raw.menuCounts || {},
             stockEntries: raw.stockEntries || {}
           };
-        } else if (dateStr === DEFAULT_DATE) {
+        } else if (dateStr === SAMPLE_DATE) {
           dayData = {
             menuCounts: JSON.parse(JSON.stringify(SAMPLE_MENU_13_NOV)),
             stockEntries: JSON.parse(JSON.stringify(SAMPLE_STOCK_13_NOV))
