@@ -716,6 +716,9 @@
 
     let sbClient = null;
     let syncDebounceTimer = null;
+    let shiftLockCache = {};
+    let shiftLockRealtimeChannel = null;
+    let kitchenAdminPasswordSession = "";
 
     function getSupabaseConfig() {
       const savedUrl = (localStorage.getItem(STORAGE_KEYS.SB_URL) || "").trim();
@@ -745,6 +748,7 @@
       if (window.supabase && url && url.startsWith("https://") && key) {
         try {
           sbClient = window.supabase.createClient(url, key);
+          subscribeShiftLockRealtime();
           setCloudStatus("synced", "● Terhubung Supabase");
           return true;
         } catch (e) {
@@ -757,6 +761,49 @@
       sbClient = null;
       setCloudStatus("error", "● Offline / Gagal Init");
       return false;
+    }
+
+    function subscribeShiftLockRealtime() {
+      if (!sbClient) return;
+      if (shiftLockRealtimeChannel) sbClient.removeChannel(shiftLockRealtimeChannel);
+      shiftLockRealtimeChannel = sbClient
+        .channel("kitchen-shift-locks-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "kitchen_shift_locks" }, async (payload) => {
+          const row = payload.new || payload.old;
+          if (row && row.work_date) {
+            await pullShiftLocksFromCloud(row.work_date);
+            if (row.work_date === currentDate && activeTab === "menu") renderMenuTab();
+          }
+        })
+        .subscribe();
+    }
+
+    async function pullShiftLocksFromCloud(dateStr = currentDate) {
+      if (!sbClient || !navigator.onLine) return false;
+      const { data, error } = await sbClient
+        .from("kitchen_shift_locks")
+        .select("shift_name,is_locked")
+        .eq("work_date", dateStr);
+      if (error) {
+        console.warn("Gagal membaca status kunci shift:", error.message);
+        return false;
+      }
+      const next = { pagi: false, sore: false };
+      (data || []).forEach(row => {
+        if (row.shift_name === "pagi" || row.shift_name === "sore") next[row.shift_name] = !!row.is_locked;
+      });
+      shiftLockCache[dateStr] = next;
+      return true;
+    }
+
+    async function lockShiftOnServer(dateStr, shift) {
+      if (!sbClient || !navigator.onLine) throw new Error("Koneksi Supabase tidak tersedia.");
+      const { error } = await sbClient.rpc("lock_kitchen_shift", {
+        p_work_date: dateStr,
+        p_shift_name: shift
+      });
+      if (error) throw error;
+      await pullShiftLocksFromCloud(dateStr);
     }
 
     async function syncMastersToCloud() {
@@ -884,11 +931,11 @@
         pulled = true;
       }
 
+      await pullShiftLocksFromCloud(dateStr);
       setCloudStatus("synced", "● Tersinkron Supabase");
       return pulled;
     }
 
-    const KITCHEN_ADMIN_PASSWORD = "palkon99";
     let kitchenAdminAuthenticated = false;
 
     function isPastSelectedDate() {
@@ -972,15 +1019,26 @@
 
     async function adminUnlockShift(shift) {
       const label = shift === "pagi" ? "Pagi" : "Malam";
-      if (!confirm(`Buka kembali kunci Shift ${label} untuk ${formatDateIndo(currentDate)}? Angka yang sudah tersimpan tidak dihapus.`)) return;
-      setShiftLockState(shift, false);
-      saveDayData();
-      renderMenuTab();
-      if (sbClient && navigator.onLine) {
-        if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
-        await syncDayToCloud(currentDate);
+      if (!kitchenAdminAuthenticated || !kitchenAdminPasswordSession) {
+        showToast("Sesi admin tidak tersedia. Silakan login kembali.", true);
+        return;
       }
-      showToast(`Kunci Shift ${label} berhasil dibuka.`);
+      if (!sbClient || !navigator.onLine) {
+        showToast("Tidak dapat membuka kunci: koneksi server tidak tersedia.", true);
+        return;
+      }
+      if (!confirm(`Buka kembali kunci Shift ${label} untuk ${formatDateIndo(currentDate)}? Angka yang sudah tersimpan tidak dihapus.`)) return;
+      const { data, error } = await sbClient.functions.invoke("kitchen-admin-shift", {
+        body: { action: "unlock", password: kitchenAdminPasswordSession, work_date: currentDate, shift_name: shift }
+      });
+      if (error || !data?.success) {
+        console.error("Admin unlock ditolak:", error || data);
+        showToast(data?.error || error?.message || "Server menolak pembukaan kunci.", true);
+        return;
+      }
+      await pullShiftLocksFromCloud(currentDate);
+      renderMenuTab();
+      showToast(`Kunci Shift ${label} berhasil dibuka dari server.`);
     }
 
     let monthlyReportRows = [];
@@ -997,15 +1055,16 @@
       const [yy, mm] = ym.split("-").map(Number);
       const last = new Date(yy, mm, 0).getDate();
       const start = `${ym}-01`, end = `${ym}-${String(last).padStart(2,"0")}`;
-      let logs = [], orders = [];
+      let logs = [], orders = [], shiftLockRows = [];
       document.getElementById("monthly-report-status").textContent = "Mengambil data bulanan...";
       if (sbClient && navigator.onLine) {
-        const [lr, or] = await Promise.all([
+        const [lr, or, kr] = await Promise.all([
           sbClient.from("kitchen_daily_logs").select("log_date,menu_counts,stock_entries").gte("log_date",start).lte("log_date",end).order("log_date"),
-          sbClient.from("kitchen_daily_orders").select("log_date,orders").gte("log_date",start).lte("log_date",end).order("log_date")
+          sbClient.from("kitchen_daily_orders").select("log_date,orders").gte("log_date",start).lte("log_date",end).order("log_date"),
+          sbClient.from("kitchen_shift_locks").select("work_date,shift_name,is_locked").gte("work_date",start).lte("work_date",end)
         ]);
-        if (lr.error || or.error) { document.getElementById("monthly-report-status").textContent = "Gagal membaca data server. Periksa izin SELECT/RLS Supabase."; showToast("Gagal mengambil rekap bulanan dari server.",true); return; }
-        logs = lr.data || []; orders = or.data || [];
+        if (lr.error || or.error || kr.error) { document.getElementById("monthly-report-status").textContent = "Gagal membaca data server. Periksa izin SELECT/RLS Supabase."; showToast("Gagal mengambil rekap bulanan dari server.",true); return; }
+        logs = lr.data || []; orders = or.data || []; shiftLockRows = kr.data || [];
       } else {
         for (let d=1; d<=last; d++) {
           const date = `${ym}-${String(d).padStart(2,"0")}`;
@@ -1014,12 +1073,13 @@
         }
       }
       const orderMap = Object.fromEntries(orders.map(x=>[x.log_date,Array.isArray(x.orders)?x.orders:[]]));
+      const lockMap = Object.fromEntries(shiftLockRows.map(x=>[`${x.work_date}:${x.shift_name}`,!!x.is_locked]));
       const menuTotals = {};
       const rows = logs.map(row => {
         const counts = row.menu_counts || {}; let pagi=0, malam=0;
         Object.entries(counts).forEach(([name,v])=>{ if(name==="__shiftLocks" || !v || typeof v!=="object") return; const a=Number(v.pagi)||0,b=Number(v.sore)||0; pagi+=a; malam+=b; if(!menuTotals[name]) menuTotals[name]={pagi:0,malam:0,total:0}; menuTotals[name].pagi+=a; menuTotals[name].malam+=b; menuTotals[name].total+=a+b; });
         const stock = row.stock_entries || {}; const stockCount=Object.keys(stock).length; const ord=orderMap[row.log_date]||[];
-        return {date:row.log_date,pagi,malam,total:pagi+malam,stockCount,orderCount:ord.length,lockedPagi:!!counts.__shiftLocks?.pagi,lockedMalam:!!counts.__shiftLocks?.sore,stock,orders:ord};
+        return {date:row.log_date,pagi,malam,total:pagi+malam,stockCount,orderCount:ord.length,lockedPagi:lockMap[`${row.log_date}:pagi`] ?? !!counts.__shiftLocks?.pagi,lockedMalam:lockMap[`${row.log_date}:sore`] ?? !!counts.__shiftLocks?.sore,stock,orders:ord};
       });
       const totalPagi=rows.reduce((a,r)=>a+r.pagi,0), totalMalam=rows.reduce((a,r)=>a+r.malam,0), totalOrders=rows.reduce((a,r)=>a+r.orderCount,0);
       monthlyReportRows = rows;
@@ -1085,17 +1145,31 @@
 
     function logoutKitchenAdmin() {
       kitchenAdminAuthenticated = false;
+      kitchenAdminPasswordSession = "";
       closeKitchenAdmin();
       renderActiveTabView();
       showToast("Mode admin telah dinonaktifkan.");
     }
 
-    function authenticateKitchenAdmin() {
+    async function authenticateKitchenAdmin() {
       const value = document.getElementById("admin-password-input").value;
-      if (value !== KITCHEN_ADMIN_PASSWORD) {
+      if (!value) {
         document.getElementById("admin-password-error").classList.remove("hidden");
         return;
       }
+      if (!sbClient || !navigator.onLine) {
+        showToast("Login admin memerlukan koneksi ke server.", true);
+        return;
+      }
+      const { data, error } = await sbClient.functions.invoke("kitchen-admin-shift", {
+        body: { action: "verify", password: value }
+      });
+      if (error || !data?.success) {
+        document.getElementById("admin-password-error").classList.remove("hidden");
+        showToast(data?.error || "Password admin tidak valid atau server belum dikonfigurasi.", true);
+        return;
+      }
+      kitchenAdminPasswordSession = value;
       kitchenAdminAuthenticated = true;
       renderActiveTabView();
       document.getElementById("admin-login-panel").classList.add("hidden");
@@ -1574,15 +1648,16 @@
     }
 
     function getShiftLocks() {
+      const cached = shiftLockCache[currentDate];
+      if (cached) return { pagi: !!cached.pagi, sore: !!cached.sore };
+      // Kompatibilitas baca data lokal versi lama; sumber utama tetap tabel Supabase terpisah.
       const meta = dayData.menuCounts && dayData.menuCounts.__shiftLocks;
       return { pagi: !!meta?.pagi, sore: !!meta?.sore };
     }
 
     function setShiftLockState(shift, locked) {
-      if (!dayData.menuCounts) dayData.menuCounts = {};
-      const locks = getShiftLocks();
-      locks[shift] = locked;
-      dayData.menuCounts.__shiftLocks = locks;
+      if (!shiftLockCache[currentDate]) shiftLockCache[currentDate] = { pagi: false, sore: false };
+      shiftLockCache[currentDate][shift] = !!locked;
     }
 
     async function saveAndLockShift(shift) {
@@ -1597,16 +1672,14 @@
         return;
       }
       const label = shift === 'pagi' ? 'Pagi' : 'Malam';
-      if (!confirm(`Simpan dan kunci Shift ${label} untuk tanggal ${formatDateIndo(currentDate)}? Setelah dikunci, angka shift ini tidak dapat diubah sampai hari berikutnya.`)) return;
-      setShiftLockState(shift, true);
-      saveDayData();
-      renderMenuTab();
-      if (sbClient && navigator.onLine) {
-        if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
-        await syncDayToCloud(currentDate);
-        showToast(`Shift ${label} tersimpan dan terkunci.`);
-      } else {
-        showToast(`Shift ${label} dikunci di perangkat ini. Server belum terhubung.`, true);
+      if (!confirm(`Simpan dan kunci Shift ${label} untuk tanggal ${formatDateIndo(currentDate)}? Setelah dikunci, angka shift ini tidak dapat diubah sampai admin membuka kunci.`)) return;
+      try {
+        await lockShiftOnServer(currentDate, shift);
+        renderMenuTab();
+        showToast(`Shift ${label} berhasil dikunci di server dan akan terlihat di perangkat lain.`);
+      } catch (err) {
+        console.error("Gagal mengunci shift:", err);
+        showToast(err.message || "Gagal mengunci shift di server. Tidak ada perubahan status.", true);
       }
     }
 
@@ -1634,8 +1707,8 @@
       const malamBtn = document.getElementById("btn-save-shift-malam");
       const canPagi = canEditDailyData("pagi");
       const canMalam = canEditDailyData("sore");
-      if (pagiBtn) { pagiBtn.disabled = !canPagi || locks.pagi; pagiBtn.textContent = locks.pagi ? (kitchenAdminAuthenticated ? "🔓 Admin: Buka Kunci Pagi" : "🔒 Shift Pagi Terkunci") : "☁ Simpan Shift Pagi"; pagiBtn.classList.toggle("opacity-60", pagiBtn.disabled); }
-      if (malamBtn) { malamBtn.disabled = !canMalam || locks.sore; malamBtn.textContent = locks.sore ? (kitchenAdminAuthenticated ? "🔓 Admin: Buka Kunci Malam" : "🔒 Shift Malam Terkunci") : "☁ Simpan Shift Malam"; malamBtn.classList.toggle("opacity-60", malamBtn.disabled); }
+      if (pagiBtn) { pagiBtn.disabled = !canPagi || (locks.pagi && !kitchenAdminAuthenticated); pagiBtn.textContent = locks.pagi ? (kitchenAdminAuthenticated ? "🔓 Admin: Buka Kunci Pagi" : "🔒 Shift Pagi Terkunci") : "☁ Simpan Shift Pagi"; pagiBtn.classList.toggle("opacity-60", pagiBtn.disabled); }
+      if (malamBtn) { malamBtn.disabled = !canMalam || (locks.sore && !kitchenAdminAuthenticated); malamBtn.textContent = locks.sore ? (kitchenAdminAuthenticated ? "🔓 Admin: Buka Kunci Malam" : "🔒 Shift Malam Terkunci") : "☁ Simpan Shift Malam"; malamBtn.classList.toggle("opacity-60", malamBtn.disabled); }
       const lockStatus = document.getElementById("shift-lock-status");
       if (lockStatus) lockStatus.textContent = `${isPastSelectedDate() ? "TANGGAL LAMPAU — hanya admin dapat mengedit. " : ""}Shift Pagi: ${locks.pagi ? "TERKUNCI" : "Terbuka"}  •  Shift Malam: ${locks.sore ? "TERKUNCI" : "Terbuka"}${kitchenAdminAuthenticated ? " • MODE ADMIN AKTIF" : " • Edit data terkunci memerlukan admin"}.`;
       let totPagi = 0;
@@ -2769,8 +2842,14 @@
       document.getElementById("monthly-report-load").addEventListener("click", loadMonthlyReport);
       document.getElementById("monthly-report-excel").addEventListener("click", exportMonthlyExcel);
       document.getElementById("monthly-report-image").addEventListener("click", exportMonthlyImage);
-      document.getElementById("btn-save-shift-pagi").addEventListener("click", () => saveAndLockShift("pagi"));
-      document.getElementById("btn-save-shift-malam").addEventListener("click", () => saveAndLockShift("sore"));
+      document.getElementById("btn-save-shift-pagi").addEventListener("click", () => {
+        if (kitchenAdminAuthenticated && getShiftLocks().pagi) adminUnlockShift("pagi");
+        else saveAndLockShift("pagi");
+      });
+      document.getElementById("btn-save-shift-malam").addEventListener("click", () => {
+        if (kitchenAdminAuthenticated && getShiftLocks().sore) adminUnlockShift("sore");
+        else saveAndLockShift("sore");
+      });
       document.getElementById("tab-menu").addEventListener("click", () => switchTab("menu"));
       document.getElementById("tab-stock").addEventListener("click", () => switchTab("stock"));
       document.getElementById("tab-order").addEventListener("click", () => switchTab("order"));
