@@ -152,6 +152,14 @@
         <button id="admin-reset-all" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 font-bold text-rose-800">Reset Semua Angka (tanggal terpilih)</button>
         <button id="admin-unlock-pagi" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-sky-50 border border-sky-200 font-bold text-sky-900">🔓 Buka Kunci Shift Pagi (tanggal terpilih)</button>
         <button id="admin-unlock-malam" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 font-bold text-amber-900">🔓 Buka Kunci Shift Malam (tanggal terpilih)</button>
+        <div class="rounded-xl border border-violet-200 bg-violet-50 p-3 space-y-2">
+          <div class="font-extrabold text-sm text-violet-950">✏️ Ubah Stock Awal (Admin)</div>
+          <p class="text-xs text-violet-800">Pilih tanggal yang ingin diperbaiki. Setelah tanggal dibuka, masuk ke Stock Opname dan ubah kolom Stock Awal. Perubahan hanya dapat disimpan dalam Mode Admin.</p>
+          <label class="block text-xs font-bold text-violet-900">Tanggal data yang akan diubah
+            <input id="admin-stock-date" type="date" class="mt-1 w-full rounded-lg border border-violet-300 bg-white px-3 py-2 text-sm font-semibold" />
+          </label>
+          <button id="admin-stock-date-open" type="button" class="w-full rounded-lg bg-violet-700 px-3 py-2.5 text-sm font-bold text-white">Buka tanggal untuk ubah Stock Awal</button>
+        </div>
         <button id="admin-month-report" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-indigo-50 border border-indigo-200 font-bold text-indigo-900">📊 Rekapitulasi Data Bulanan</button>
         <button id="admin-logout" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-slate-100 border border-slate-300 font-bold text-slate-800">Keluar dari Mode Admin</button>
         <button id="admin-delete-month" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-red-900 text-white font-bold">🗑 Hapus Data Bulanan dari Server</button>
@@ -468,6 +476,9 @@
       </div>
 
       <!-- Stock Opname Table -->
+      <div class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
+        <strong>Stock Awal otomatis:</strong> mengikuti Stock Sisa dari tanggal sebelumnya. Kolom Stock Awal terkunci untuk pengguna biasa dan hanya dapat dikoreksi oleh Admin melalui Menu Admin.
+      </div>
       <div class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
@@ -1045,6 +1056,8 @@
     }
 
     function openKitchenAdmin() {
+      const stockDatePicker = document.getElementById("admin-stock-date");
+      if (stockDatePicker) stockDatePicker.value = currentDate;
       document.getElementById("admin-login-panel").classList.remove("hidden");
       document.getElementById("admin-actions-panel").classList.add("hidden");
       document.getElementById("admin-login-desc").textContent = "Masukkan password admin untuk membuka pengaturan.";
@@ -1055,6 +1068,20 @@
 
     function closeKitchenAdmin() {
       document.getElementById("kitchen-admin-modal").classList.add("hidden");
+    }
+
+    async function adminOpenStockDate() {
+      if (!kitchenAdminAuthenticated) { showToast("Masuk sebagai admin terlebih dahulu.", true); return; }
+      const targetDate = document.getElementById("admin-stock-date").value;
+      if (!targetDate) { showToast("Pilih tanggal yang ingin diubah.", true); return; }
+      document.getElementById("shared-date").value = targetDate;
+      loadDayData(targetDate);
+      if (sbClient && navigator.onLine) await pullDayFromCloud(targetDate);
+      await loadPreviousDayStockEntries(targetDate);
+      switchTab("stock");
+      renderStockTab();
+      closeKitchenAdmin();
+      showToast(`Stock Opname ${formatDateIndo(targetDate)} dibuka. Admin dapat mengubah Stock Awal.`);
     }
 
     function logoutKitchenAdmin() {
@@ -1283,6 +1310,8 @@
     let suppliersList = [];
     let selectedSupplier = "ALL";
     let dayData = { menuCounts: {}, stockEntries: {} };
+    // Sumber otomatis Stock Awal: Stock Sisa pada tanggal kalender sebelumnya.
+    let previousDayStockEntries = {};
     let dayOrders = []; // { id, name, supplier, qty, unit, note, done }
     let searchQuery = "";
     let filterChecked = false;
@@ -1303,8 +1332,10 @@
       if (initSupabaseClient()) {
         await pullMastersFromCloud();
         await pullDayFromCloud(currentDate);
-        renderActiveTabView();
       }
+      // Muat Stock Sisa hari sebelumnya, termasuk saat aplikasi sedang offline.
+      await loadPreviousDayStockEntries(currentDate);
+      renderActiveTabView();
     }
 
     function loadMasters() {
@@ -1343,8 +1374,38 @@
       }
     }
 
+    function getPreviousDateString(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const previous = new Date(y, m - 1, d);
+      previous.setDate(previous.getDate() - 1);
+      return `${previous.getFullYear()}-${String(previous.getMonth() + 1).padStart(2, "0")}-${String(previous.getDate()).padStart(2, "0")}`;
+    }
+
+    async function loadPreviousDayStockEntries(dateStr = currentDate) {
+      const previousDate = getPreviousDateString(dateStr);
+      let entries = null;
+      if (sbClient && navigator.onLine) {
+        const { data, error } = await sbClient.from("kitchen_daily_logs")
+          .select("stock_entries").eq("log_date", previousDate).maybeSingle();
+        if (!error && data) entries = data.stock_entries || {};
+      }
+      if (!entries) {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.DAY_PREFIX + previousDate) || "null");
+          entries = raw?.stockEntries || {};
+        } catch (e) { entries = {}; }
+      }
+      // Jangan terapkan hasil request lama jika pengguna sudah berpindah tanggal.
+      if (dateStr === currentDate) {
+        previousDayStockEntries = entries || {};
+        if (activeTab === "stock") renderStockTab();
+      }
+      return entries || {};
+    }
+
     function loadDayData(dateStr) {
       currentDate = dateStr;
+      previousDayStockEntries = {};
       const indo = formatDateIndo(dateStr);
       document.getElementById("footer-date-menu").textContent = `(${indo})`;
       document.getElementById("footer-date-stock").textContent = `(${indo})`;
@@ -1660,11 +1721,16 @@
      */
     function computeStockRow(item) {
       const entry = dayData.stockEntries[item.id] || {};
-      const hasAwal = entry.awal !== "" && entry.awal !== undefined && entry.awal !== null && !isNaN(Number(entry.awal));
+      const hasManualAwal = entry.awal !== "" && entry.awal !== undefined && entry.awal !== null && !isNaN(Number(entry.awal));
+      const previousEntry = previousDayStockEntries[item.id] || {};
+      const previousSisa = previousEntry.sisa;
+      const hasPreviousSisa = previousSisa !== "" && previousSisa !== undefined && previousSisa !== null && !isNaN(Number(previousSisa));
+      const effectiveAwal = hasManualAwal ? entry.awal : (hasPreviousSisa ? previousSisa : "");
+      const hasAwal = effectiveAwal !== "" && effectiveAwal !== undefined && effectiveAwal !== null && !isNaN(Number(effectiveAwal));
       const hasTambahan = entry.tambahan !== "" && entry.tambahan !== undefined && entry.tambahan !== null && !isNaN(Number(entry.tambahan));
       const hasSisa = entry.sisa !== "" && entry.sisa !== undefined && entry.sisa !== null && !isNaN(Number(entry.sisa));
 
-      const awalNum = hasAwal ? Number(entry.awal) : 0;
+      const awalNum = hasAwal ? Number(effectiveAwal) : 0;
       const tambahanNum = hasTambahan ? Number(entry.tambahan) : 0;
       const tersedia = (hasAwal || hasTambahan) ? (awalNum + tambahanNum) : null;
 
@@ -1674,6 +1740,8 @@
 
       return {
         entry,
+        hasManualAwal,
+        isAutoAwal: !hasManualAwal && hasPreviousSisa,
         hasAwal,
         hasTambahan,
         hasSisa,
@@ -1791,9 +1859,10 @@
             </td>
 
             <td class="py-2 px-1.5 border-r border-slate-200 text-center">
-              <input type="number" inputmode="numeric" value="${calc.hasAwal ? calc.awalNum : ''}" placeholder="0"
-                oninput="onStockInput('${item.id}', 'awal', this.value)" ${stockEditable ? "" : "disabled"}
-                class="w-16 sm:w-20 px-2 py-2 rounded-lg border border-slate-300 bg-white text-center font-bold text-sm text-slate-900 focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+              <input type="number" inputmode="numeric" value="${calc.hasAwal ? calc.awalNum : ''}" placeholder="${calc.isAutoAwal ? 'Otomatis' : '0'}"
+                oninput="onStockInput('${item.id}', 'awal', this.value)" ${kitchenAdminAuthenticated ? "" : "disabled"}
+                title="${kitchenAdminAuthenticated ? 'Admin dapat mengubah Stock Awal' : (calc.isAutoAwal ? 'Otomatis dari Stock Sisa tanggal sebelumnya; hanya admin yang dapat mengubah' : 'Stock Awal hanya dapat diubah admin')}"
+                class="w-16 sm:w-20 px-2 py-2 rounded-lg border ${calc.isAutoAwal && !calc.hasManualAwal ? 'border-sky-300 bg-sky-50' : 'border-slate-300 bg-white'} text-center font-bold text-sm text-slate-900 focus:ring-2 focus:ring-amber-500 focus:outline-none" />
             </td>
 
             <td class="py-2 px-1.5 border-r border-slate-200 text-center">
@@ -1838,6 +1907,11 @@
     }
 
     window.onStockInput = function(stockId, field, value) {
+      if (field === "awal" && !kitchenAdminAuthenticated) {
+        showToast("Stock Awal otomatis mengikuti Stock Sisa tanggal sebelumnya. Hanya admin yang dapat mengubahnya.", true);
+        renderStockTab();
+        return;
+      }
       if (!requireDailyEditPermission()) { renderStockTab(); return; }
       const item = stockMaster.find((x) => x.id === stockId);
       if (!item) return;
@@ -2694,6 +2768,7 @@
       document.getElementById("admin-delete-month").addEventListener("click", async () => { await deleteSelectedMonthData(); closeKitchenAdmin(); });
       document.getElementById("admin-unlock-pagi").addEventListener("click", async () => { await adminUnlockShift("pagi"); });
       document.getElementById("admin-unlock-malam").addEventListener("click", async () => { await adminUnlockShift("sore"); });
+      document.getElementById("admin-stock-date-open").addEventListener("click", adminOpenStockDate);
       document.getElementById("admin-month-report").addEventListener("click", openMonthlyReport);
       document.getElementById("admin-logout").addEventListener("click", logoutKitchenAdmin);
       document.getElementById("monthly-report-close").addEventListener("click", () => document.getElementById("monthly-report-modal").classList.add("hidden"));
@@ -2710,10 +2785,9 @@
         if (!e.target.value) return;
         loadDayData(e.target.value);
         renderActiveTabView();
-        if (sbClient) {
-          await pullDayFromCloud(e.target.value);
-          renderActiveTabView();
-        }
+        if (sbClient) await pullDayFromCloud(e.target.value);
+        await loadPreviousDayStockEntries(e.target.value);
+        renderActiveTabView();
         showToast(`Data tanggal ${formatDateIndo(e.target.value)} dimuat.`);
       });
 
