@@ -199,13 +199,13 @@
   <!-- Supabase Configuration Modal -->
   <div id="supabase-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
-      <h3 class="text-lg font-extrabold text-slate-900 mb-1">Konfigurasi Server Supabase</h3>
-      <p class="text-xs text-slate-500 mb-4">Publishable Key sudah terpasang. Masukkan <strong>Project URL</strong> dari Supabase (Project Settings &rarr; Data API) untuk mengaktifkan sinkronisasi cloud.</p>
+      <h3 class="text-lg font-extrabold text-slate-900 mb-1">Status &amp; Server Supabase</h3>
+      <p class="text-xs text-slate-500 mb-4">Project URL dan Publishable Key sudah tertanam langsung di dalam file HTML ini.</p>
 
       <div class="space-y-3.5 mb-6">
         <div>
           <label for="sb-url-input" class="block text-xs font-bold text-slate-700 uppercase mb-1">Project URL Supabase</label>
-          <input type="url" id="sb-url-input" placeholder="https://xxxxxxxxxxxx.supabase.co"
+          <input type="url" id="sb-url-input"
             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-600 text-sm font-medium" />
         </div>
         <div>
@@ -224,7 +224,7 @@
             Tutup
           </button>
           <button id="sb-modal-save" type="button" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm transition">
-            Simpan URL
+            Simpan
           </button>
         </div>
       </div>
@@ -256,9 +256,9 @@
             <input type="date" id="shared-date"
               class="bg-transparent text-sm font-extrabold text-slate-900 focus:outline-none cursor-pointer" />
           </div>
-          <button type="button" id="btn-cloud-status" title="Klik untuk atur Project URL Supabase atau sinkronkan sekarang"
-            class="no-print text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 px-3 py-2 rounded-xl transition cursor-pointer">
-            ● Lokal (Set URL Supabase)
+          <button type="button" id="btn-cloud-status" title="Klik untuk sinkronkan sekarang atau cek koneksi Supabase"
+            class="no-print text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-2 rounded-xl transition cursor-pointer">
+            ● Menghubungkan Supabase...
           </button>
         </div>
       </div>
@@ -652,8 +652,8 @@
       SB_KEY: "sc_kitchen_supabase_key_v1"
     };
 
-    // Pre-filled with user's Supabase Publishable Key; set Project URL via UI or replace placeholder below
-    const DEFAULT_SUPABASE_URL = "https://YOUR-PROJECT-ID.supabase.co";
+    // Tertanam langsung (hardcoded) ke server Supabase milik Anda
+    const DEFAULT_SUPABASE_URL = "https://cyiengubbmodgigxgirk.supabase.co";
     const DEFAULT_SUPABASE_KEY = "sb_publishable_AVqBSmMTL1SCAImRqik96A_lpaq79Tn";
 
     let sbClient = null;
@@ -662,7 +662,7 @@
     function getSupabaseConfig() {
       const savedUrl = (localStorage.getItem(STORAGE_KEYS.SB_URL) || "").trim();
       const savedKey = (localStorage.getItem(STORAGE_KEYS.SB_KEY) || "").trim();
-      const url = savedUrl || (DEFAULT_SUPABASE_URL.includes("YOUR-PROJECT-ID") ? "" : DEFAULT_SUPABASE_URL);
+      const url = savedUrl || DEFAULT_SUPABASE_URL;
       const key = savedKey || DEFAULT_SUPABASE_KEY;
       return { url, key };
     }
@@ -684,7 +684,7 @@
 
     function initSupabaseClient() {
       const { url, key } = getSupabaseConfig();
-      if (window.supabase && url && url.startsWith("https://") && !url.includes("YOUR-PROJECT-ID") && key) {
+      if (window.supabase && url && url.startsWith("https://") && key) {
         try {
           sbClient = window.supabase.createClient(url, key);
           setCloudStatus("synced", "● Terhubung Supabase");
@@ -697,7 +697,7 @@
         }
       }
       sbClient = null;
-      setCloudStatus("unconfigured", "● Lokal (Isi URL Supabase)");
+      setCloudStatus("error", "● Offline / Gagal Init");
       return false;
     }
 
@@ -731,9 +731,13 @@
 
       if (error) {
         console.warn("Pull masters gagal:", error.message);
+        setCloudStatus("error", "● Gagal Baca Master");
         return false;
       }
-      if (!data) return false;
+      if (!data) {
+        await syncMastersToCloud();
+        return false;
+      }
 
       let changed = false;
       if (Array.isArray(data.menus) && data.menus.length > 0) {
@@ -2405,7 +2409,7 @@
 
       document.getElementById("sb-sync-now").addEventListener("click", async () => {
         if (!sbClient) {
-          showToast("Simpan Project URL Supabase terlebih dahulu.", true);
+          showToast("Koneksi Supabase belum aktif.", true);
           return;
         }
         await syncMastersToCloud();

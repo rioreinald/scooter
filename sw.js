@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scooter-kitchen-v3';
+const CACHE_NAME = 'scooter-kitchen-v4';
 const ASSETS = [
   './',
   './index.html',
