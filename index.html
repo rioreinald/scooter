@@ -136,6 +136,25 @@
     </div>
   </div>
 
+  <!-- Admin Login & Menu -->
+  <div id="kitchen-admin-modal" class="no-print fixed inset-0 z-[60] hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between mb-2"><h3 class="text-lg font-extrabold text-slate-900">🔐 Admin Kitchen</h3><button id="admin-close" type="button" class="text-slate-500 text-xl px-2">✕</button></div>
+      <p id="admin-login-desc" class="text-sm text-slate-600 mb-4">Masukkan password admin untuk membuka pengaturan.</p>
+      <div id="admin-login-panel" class="space-y-3">
+        <input id="admin-password-input" type="password" autocomplete="current-password" placeholder="Password admin" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-base" />
+        <p id="admin-password-error" class="hidden text-xs font-semibold text-rose-600">Password salah.</p>
+        <button id="admin-login-submit" type="button" class="w-full px-4 py-3 rounded-xl bg-slate-900 text-white font-bold">Masuk Menu Admin</button>
+      </div>
+      <div id="admin-actions-panel" class="hidden space-y-2">
+        <button id="admin-reset-shift" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 font-bold text-amber-900">↺ Reset Hari Ini (bagian yang sedang dibuka)</button>
+        <button id="admin-reset-all" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 font-bold text-rose-800">Reset Semua Angka (tanggal terpilih)</button>
+        <button id="admin-delete-month" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-red-900 text-white font-bold">🗑 Hapus Data Bulanan dari Server</button>
+        <p class="text-[11px] text-slate-500">Data master menu, bahan, dan supplier tidak ikut dihapus.</p>
+      </div>
+    </div>
+  </div>
+
   <!-- Confirmation Modal (Replaces confirm()) -->
   <div id="confirm-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
@@ -263,16 +282,9 @@
         </div>
       </div>
 
-      <!-- Admin data actions: intentionally prominent and visible on mobile -->
-      <div class="no-print grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3">
-        <button type="button" id="btn-reset-all-numbers"
-          class="w-full px-4 py-3 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-extrabold text-sm shadow-sm transition">
-          ↺ Reset Semua Angka
-        </button>
-        <button type="button" id="btn-delete-month-data"
-          class="w-full px-4 py-3 rounded-xl bg-red-900 hover:bg-red-950 text-white font-extrabold text-sm shadow-sm transition">
-          🗑 Hapus Data Bulanan
-        </button>
+      <!-- Admin access -->
+      <div class="no-print pt-3">
+        <button type="button" id="btn-open-admin" class="w-full px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow-sm transition">🔐 Menu Admin</button>
       </div>
 
       <!-- 3 Primary Mode Tabs -->
@@ -324,9 +336,6 @@
           <button id="btn-load-sample" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs sm:text-sm shadow-2xs transition">
             Muat Contoh (13 Nov 2026)
           </button>
-          <button id="btn-reset-day" type="button" class="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs sm:text-sm transition">
-            Reset Hari Ini
-          </button>
         </div>
       </div>
 
@@ -369,6 +378,11 @@
     <!-- VIEW 1: LIST MENU KELUAR KITCHEN (TALLY MARKS / GARIS LIDI)         -->
     <!-- =================================================================== -->
     <section id="view-menu" class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
+      <div class="no-print grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 bg-slate-50 border-b border-slate-200">
+        <button id="btn-save-shift-pagi" type="button" class="px-4 py-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold text-sm">☁ Simpan Shift Pagi</button>
+        <button id="btn-save-shift-malam" type="button" class="px-4 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm">☁ Simpan Shift Malam</button>
+        <p id="shift-lock-status" class="sm:col-span-2 text-xs text-slate-600 text-center">Kedua shift masih terbuka untuk diisi.</p>
+      </div>
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead>
@@ -379,7 +393,7 @@
                 Pagi <span class="hidden sm:inline font-normal text-slate-300 text-xs">(07.30)</span>
               </th>
               <th class="py-3 px-2 sm:px-4 border-r border-slate-700 text-center min-w-[185px] sm:min-w-[240px]">
-                Sore <span class="hidden sm:inline font-normal text-slate-300 text-xs">(15.30)</span>
+                Malam <span class="hidden sm:inline font-normal text-slate-300 text-xs">(15.30)</span>
               </th>
               <th class="py-3 px-2 sm:px-3 text-center w-16 sm:w-24 bg-slate-900">Total</th>
             </tr>
@@ -592,7 +606,7 @@
         </div>
         <div class="h-7 w-px bg-slate-700"></div>
         <div class="text-center">
-          <div class="text-[10px] sm:text-xs text-slate-400 uppercase font-semibold">Total Sore</div>
+          <div class="text-[10px] sm:text-xs text-slate-400 uppercase font-semibold">Total Malam</div>
           <div id="sum-sore" class="text-base sm:text-xl font-black text-amber-400">0</div>
         </div>
         <div class="h-7 w-px bg-slate-700"></div>
@@ -845,12 +859,6 @@
     const KITCHEN_ADMIN_PASSWORD = "palkon99";
 
     async function resetAllNumbersForSelectedDay() {
-      const password = prompt("Masukkan password untuk Reset Semua Angka:");
-      if (password === null) return;
-      if (password !== KITCHEN_ADMIN_PASSWORD) {
-        showToast("Password salah. Reset dibatalkan.", true);
-        return;
-      }
       if (!confirm(`Reset seluruh angka Menu Keluar, Stock Opname, dan List Order Supplier pada ${formatDateIndo(currentDate)}?`)) return;
       dayData = { menuCounts: {}, stockEntries: {} };
       dayOrders = [];
@@ -865,12 +873,6 @@
     }
 
     async function deleteSelectedMonthData() {
-      const password = prompt("Masukkan password untuk Hapus Data Bulanan:");
-      if (password === null) return;
-      if (password !== KITCHEN_ADMIN_PASSWORD) {
-        showToast("Password salah. Penghapusan dibatalkan.", true);
-        return;
-      }
       const monthStart = `${currentDate.slice(0, 7)}-01`;
       const [year, month] = currentDate.slice(0, 7).split("-").map(Number);
       const lastDay = new Date(year, month, 0).getDate();
@@ -908,6 +910,46 @@
       updateOrderBadge();
       setCloudStatus("synced", "● Data bulanan terhapus");
       showToast(`Data transaksi bulan ${currentDate.slice(0, 7)} berhasil dihapus dari server.`);
+    }
+
+    function openKitchenAdmin() {
+      document.getElementById("admin-login-panel").classList.remove("hidden");
+      document.getElementById("admin-actions-panel").classList.add("hidden");
+      document.getElementById("admin-login-desc").textContent = "Masukkan password admin untuk membuka pengaturan.";
+      document.getElementById("admin-password-input").value = "";
+      document.getElementById("admin-password-error").classList.add("hidden");
+      document.getElementById("kitchen-admin-modal").classList.remove("hidden");
+    }
+
+    function closeKitchenAdmin() {
+      document.getElementById("kitchen-admin-modal").classList.add("hidden");
+    }
+
+    function authenticateKitchenAdmin() {
+      const value = document.getElementById("admin-password-input").value;
+      if (value !== KITCHEN_ADMIN_PASSWORD) {
+        document.getElementById("admin-password-error").classList.remove("hidden");
+        return;
+      }
+      document.getElementById("admin-login-panel").classList.add("hidden");
+      document.getElementById("admin-actions-panel").classList.remove("hidden");
+      document.getElementById("admin-login-desc").textContent = `Akses admin terbuka untuk tanggal ${formatDateIndo(currentDate)}.`;
+    }
+
+    async function resetTodayActiveSection() {
+      const label = activeTab === "menu" ? "List Menu Keluar" : (activeTab === "stock" ? "Stock Opname Kitchen" : "List Order Supplier");
+      if (!confirm(`Reset ${label} pada ${formatDateIndo(currentDate)}?`)) return;
+      if (activeTab === "menu") {
+        dayData.menuCounts = {}; // Admin reset also reopens both shifts.
+        saveDayData(); renderMenuTab();
+      } else if (activeTab === "stock") {
+        dayData.stockEntries = {}; saveDayData(); renderStockTab();
+      } else {
+        dayOrders = []; saveOrders(); renderOrderTab();
+      }
+      if (sbClient && navigator.onLine) await syncDayToCloud(currentDate);
+      showToast(`${label} hari ini berhasil direset.`);
+      closeKitchenAdmin();
     }
 
     function renderActiveTabView() {
@@ -1328,8 +1370,48 @@
       return html;
     }
 
+    function getShiftLocks() {
+      const meta = dayData.menuCounts && dayData.menuCounts.__shiftLocks;
+      return { pagi: !!meta?.pagi, sore: !!meta?.sore };
+    }
+
+    function setShiftLockState(shift, locked) {
+      if (!dayData.menuCounts) dayData.menuCounts = {};
+      const locks = getShiftLocks();
+      locks[shift] = locked;
+      dayData.menuCounts.__shiftLocks = locks;
+    }
+
+    async function saveAndLockShift(shift) {
+      const locks = getShiftLocks();
+      if (!sbClient || !navigator.onLine) {
+        showToast("Tidak dapat mengunci shift: koneksi server belum aktif.", true);
+        return;
+      }
+      if (locks[shift]) {
+        showToast(`Shift ${shift === 'pagi' ? 'Pagi' : 'Malam'} sudah dikunci.`, true);
+        return;
+      }
+      const label = shift === 'pagi' ? 'Pagi' : 'Malam';
+      if (!confirm(`Simpan dan kunci Shift ${label} untuk tanggal ${formatDateIndo(currentDate)}? Setelah dikunci, angka shift ini tidak dapat diubah sampai hari berikutnya.`)) return;
+      setShiftLockState(shift, true);
+      saveDayData();
+      renderMenuTab();
+      if (sbClient && navigator.onLine) {
+        if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+        await syncDayToCloud(currentDate);
+        showToast(`Shift ${label} tersimpan dan terkunci.`);
+      } else {
+        showToast(`Shift ${label} dikunci di perangkat ini. Server belum terhubung.`, true);
+      }
+    }
+
     window.adjustMenuTally = function(encodedName, shift, delta) {
       const name = decodeURIComponent(encodedName);
+      if (getShiftLocks()[shift]) {
+        showToast(`Shift ${shift === 'pagi' ? 'Pagi' : 'Malam'} sudah dikunci.`, true);
+        return;
+      }
       if (!dayData.menuCounts[name]) {
         dayData.menuCounts[name] = { pagi: 0, sore: 0 };
       }
@@ -1342,6 +1424,13 @@
     };
 
     function renderMenuTab() {
+      const locks = getShiftLocks();
+      const pagiBtn = document.getElementById("btn-save-shift-pagi");
+      const malamBtn = document.getElementById("btn-save-shift-malam");
+      if (pagiBtn) { pagiBtn.disabled = locks.pagi; pagiBtn.textContent = locks.pagi ? "🔒 Shift Pagi Terkunci" : "☁ Simpan Shift Pagi"; pagiBtn.classList.toggle("opacity-60", locks.pagi); }
+      if (malamBtn) { malamBtn.disabled = locks.sore; malamBtn.textContent = locks.sore ? "🔒 Shift Malam Terkunci" : "☁ Simpan Shift Malam"; malamBtn.classList.toggle("opacity-60", locks.sore); }
+      const lockStatus = document.getElementById("shift-lock-status");
+      if (lockStatus) lockStatus.textContent = `Shift Pagi: ${locks.pagi ? "TERKUNCI" : "Terbuka"}  •  Shift Malam: ${locks.sore ? "TERKUNCI" : "Terbuka"} • Tanggal baru otomatis mulai terbuka.`;
       let totPagi = 0;
       let totSore = 0;
       masterMenus.forEach((m) => {
@@ -1377,27 +1466,27 @@
             <td class="py-2.5 px-3 sm:px-4 border-r border-slate-200 font-semibold text-slate-800 text-xs sm:text-sm">${escapeHtml(menu)}</td>
             <td class="py-2 px-2 sm:px-3 border-r border-slate-200">
               <div class="flex items-center justify-between gap-2 bg-sky-50/70 border border-sky-100 rounded-xl p-1.5">
-                <div onclick="adjustMenuTally('${enc}', 'pagi', 1)" title="Ketuk untuk +1 Pagi"
-                  class="tally-tap flex-1 min-h-[34px] flex items-center justify-between gap-2 px-2 py-1 rounded-lg cursor-pointer active:scale-[0.99]">
+                <div onclick="adjustMenuTally('${enc}', 'pagi', 1)" title="${locks.pagi ? 'Shift Pagi terkunci' : 'Ketuk untuk +1 Pagi'}"
+                  class="tally-tap flex-1 min-h-[34px] flex items-center justify-between gap-2 px-2 py-1 rounded-lg ${locks.pagi ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer active:scale-[0.99]'}">
                   ${buildTallySVG(p)}
                   <span class="text-xs font-extrabold ${p > 0 ? 'bg-sky-600 text-white' : 'bg-slate-200 text-slate-500'} px-2 py-0.5 rounded-md min-w-[24px] text-center">${p}</span>
                 </div>
                 <div class="no-print flex items-center gap-1 shrink-0">
-                  <button type="button" onclick="adjustMenuTally('${enc}', 'pagi', -1)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-300 font-extrabold text-base flex items-center justify-center">−</button>
-                  <button type="button" onclick="adjustMenuTally('${enc}', 'pagi', 1)" class="w-10 h-9 sm:w-11 sm:h-10 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-base flex items-center justify-center">+1</button>
+                  <button type="button" ${locks.pagi ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'pagi', -1)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-300 font-extrabold text-base flex items-center justify-center disabled:opacity-40">−</button>
+                  <button type="button" ${locks.pagi ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'pagi', 1)" class="w-10 h-9 sm:w-11 sm:h-10 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-base flex items-center justify-center disabled:opacity-40">+1</button>
                 </div>
               </div>
             </td>
             <td class="py-2 px-2 sm:px-3 border-r border-slate-200">
               <div class="flex items-center justify-between gap-2 bg-amber-50/70 border border-amber-100 rounded-xl p-1.5">
-                <div onclick="adjustMenuTally('${enc}', 'sore', 1)" title="Ketuk untuk +1 Sore"
-                  class="tally-tap flex-1 min-h-[34px] flex items-center justify-between gap-2 px-2 py-1 rounded-lg cursor-pointer active:scale-[0.99]">
+                <div onclick="adjustMenuTally('${enc}', 'sore', 1)" title="${locks.sore ? 'Shift Malam terkunci' : 'Ketuk untuk +1 Malam'}"
+                  class="tally-tap flex-1 min-h-[34px] flex items-center justify-between gap-2 px-2 py-1 rounded-lg ${locks.sore ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer active:scale-[0.99]'}">
                   ${buildTallySVG(s)}
                   <span class="text-xs font-extrabold ${s > 0 ? 'bg-amber-600 text-white' : 'bg-slate-200 text-slate-500'} px-2 py-0.5 rounded-md min-w-[24px] text-center">${s}</span>
                 </div>
                 <div class="no-print flex items-center gap-1 shrink-0">
-                  <button type="button" onclick="adjustMenuTally('${enc}', 'sore', -1)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-300 font-extrabold text-base flex items-center justify-center">−</button>
-                  <button type="button" onclick="adjustMenuTally('${enc}', 'sore', 1)" class="w-10 h-9 sm:w-11 sm:h-10 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-base flex items-center justify-center">+1</button>
+                  <button type="button" ${locks.sore ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'sore', -1)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-300 font-extrabold text-base flex items-center justify-center disabled:opacity-40">−</button>
+                  <button type="button" ${locks.sore ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'sore', 1)" class="w-10 h-9 sm:w-11 sm:h-10 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-base flex items-center justify-center disabled:opacity-40">+1</button>
                 </div>
               </div>
             </td>
@@ -2441,8 +2530,15 @@
      * =========================================================================
      */
     function bindEvents() {
-      document.getElementById("btn-reset-all-numbers").addEventListener("click", resetAllNumbersForSelectedDay);
-      document.getElementById("btn-delete-month-data").addEventListener("click", deleteSelectedMonthData);
+      document.getElementById("btn-open-admin").addEventListener("click", openKitchenAdmin);
+      document.getElementById("admin-close").addEventListener("click", closeKitchenAdmin);
+      document.getElementById("admin-login-submit").addEventListener("click", authenticateKitchenAdmin);
+      document.getElementById("admin-password-input").addEventListener("keydown", (e) => { if (e.key === "Enter") authenticateKitchenAdmin(); });
+      document.getElementById("admin-reset-shift").addEventListener("click", resetTodayActiveSection);
+      document.getElementById("admin-reset-all").addEventListener("click", async () => { await resetAllNumbersForSelectedDay(); closeKitchenAdmin(); });
+      document.getElementById("admin-delete-month").addEventListener("click", async () => { await deleteSelectedMonthData(); closeKitchenAdmin(); });
+      document.getElementById("btn-save-shift-pagi").addEventListener("click", () => saveAndLockShift("pagi"));
+      document.getElementById("btn-save-shift-malam").addEventListener("click", () => saveAndLockShift("sore"));
       document.getElementById("tab-menu").addEventListener("click", () => switchTab("menu"));
       document.getElementById("tab-stock").addEventListener("click", () => switchTab("stock"));
       document.getElementById("tab-order").addEventListener("click", () => switchTab("order"));
@@ -2800,34 +2896,6 @@
         );
       });
 
-      // Reset Day
-      document.getElementById("btn-reset-day").addEventListener("click", () => {
-        const label = activeTab === "menu"
-          ? "List Menu Keluar"
-          : (activeTab === "stock" ? "Stock Opname Kitchen" : "List Order Supplier");
-
-        openConfirmModal(
-          `Reset Data ${label}?`,
-          `Kosongkan seluruh isian ${label} pada tanggal ${formatDateIndo(currentDate)}?`,
-          () => {
-            if (activeTab === "menu") {
-              dayData.menuCounts = {};
-              saveDayData();
-              renderMenuTab();
-            } else if (activeTab === "stock") {
-              dayData.stockEntries = {};
-              saveDayData();
-              renderStockTab();
-            } else {
-              dayOrders = [];
-              saveOrders();
-              renderOrderTab();
-            }
-            showToast(`Isian ${label} hari ini dikosongkan.`);
-          }
-        );
-      });
-
       // Image Export Actions
       document.getElementById("btn-export-image").addEventListener("click", () => {
         runImageExport({ combined: false, openTab: false, download: true });
@@ -2848,11 +2916,11 @@
             const rec = dayData.menuCounts[m] || { pagi: 0, sore: 0 };
             const p = rec.pagi || 0, s = rec.sore || 0, tot = p + s;
             totP += p; totS += s;
-            if (tot > 0) lines.push(`• ${m}: *${tot}* (Pagi: ${p}, Sore: ${s})`);
+            if (tot > 0) lines.push(`• ${m}: *${tot}* (Pagi: ${p}, Malam: ${s})`);
           });
           let text = `*LIST MENU KELUAR — SCOOTER COFFEE*\nTanggal: ${formatDateIndo(currentDate)}\n--------------------------------\n`;
           text += lines.length > 0 ? lines.join("\n") + "\n" : "_(Belum ada menu keluar)_\n";
-          text += `--------------------------------\nTotal Pagi : *${totP}*\nTotal Sore : *${totS}*\n*GRAND TOTAL : ${totP + totS} Porsi*`;
+          text += `--------------------------------\nTotal Pagi : *${totP}*\nTotal Malam : *${totS}*\n*GRAND TOTAL : ${totP + totS} Porsi*`;
           copyToClipboard(text, "Laporan Menu Keluar disalin ke clipboard!");
         } else if (activeTab === "stock") {
           const lines = [];

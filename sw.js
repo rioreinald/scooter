@@ -1,5 +1,5 @@
 /* Kitchen app service worker: remove stale cached app versions. */
-const CACHE_NAME = 'kitchen-no-stale-cache-v3';
+const CACHE_NAME = 'kitchen-no-stale-cache-v4';
 self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
