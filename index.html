@@ -1028,7 +1028,7 @@
         return;
       }
       if (!confirm(`Buka kembali kunci Shift ${label} untuk ${formatDateIndo(currentDate)}? Angka yang sudah tersimpan tidak dihapus.`)) return;
-      const { data, error } = await sbClient.functions.invoke("kitchen-admin-shift", {
+      const { data, error } = await sbClient.functions.invoke("swift-service", {
         body: { action: "unlock", password: kitchenAdminPasswordSession, work_date: currentDate, shift_name: shift }
       });
       if (error || !data?.success) {
@@ -1161,7 +1161,7 @@
         showToast("Login admin memerlukan koneksi ke server.", true);
         return;
       }
-      const { data, error } = await sbClient.functions.invoke("kitchen-admin-shift", {
+      const { data, error } = await sbClient.functions.invoke("swift-service", {
         body: { action: "verify", password: value }
       });
       if (error || !data?.success) {
