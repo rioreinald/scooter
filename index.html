@@ -488,7 +488,6 @@
                 <th class="py-3 px-3 border-r border-slate-700 min-w-[180px] sm:min-w-[220px]">Nama Stock</th>
                 <th class="py-3 px-2 border-r border-slate-700 text-center w-24">Stock Awal</th>
                 <th class="py-3 px-2 border-r border-slate-700 text-center w-24">Tambahan</th>
-                <th class="py-3 px-2 border-r border-slate-700 text-center w-24 bg-slate-700/80">Tersedia</th>
                 <th class="py-3 px-2 border-r border-slate-700 text-center w-24">Stock Sisa</th>
                 <th class="py-3 px-2 border-r border-slate-700 text-center w-20 bg-rose-950/70" title="Batas stok terendah per item">
                   Limit Min
@@ -649,11 +648,6 @@
         <span id="footer-date-stock" class="hidden md:inline text-xs text-slate-400"></span>
       </div>
       <div class="flex items-center gap-3 sm:gap-7">
-        <div class="text-center">
-          <div class="text-[10px] sm:text-xs text-slate-400 uppercase font-semibold">Total Tersedia</div>
-          <div id="sum-stock-avail" class="text-base sm:text-xl font-black text-sky-400">0</div>
-        </div>
-        <div class="h-7 w-px bg-slate-700"></div>
         <div class="text-center bg-rose-600/25 border border-rose-500/50 px-3 sm:px-4 py-1 rounded-xl">
           <div class="text-[10px] sm:text-xs text-rose-200 uppercase font-bold">Stok Menipis</div>
           <div id="sum-stock-low" class="text-base sm:text-xl font-black text-rose-400">0 Item</div>
@@ -1780,19 +1774,16 @@
     }
 
     function updateLowStockBannerAndCounters() {
-      let totalAvail = 0;
       const lowItems = [];
 
       stockMaster.forEach((item) => {
         const calc = computeStockRow(item);
-        if (calc.tersedia !== null) totalAvail += calc.tersedia;
         if (calc.isLowStock) {
           lowItems.push({ item, calc });
         }
       });
 
       const lowCount = lowItems.length;
-      document.getElementById("sum-stock-avail").textContent = totalAvail;
       document.getElementById("sum-stock-low").textContent = `${lowCount} Item`;
 
       const navBadge = document.getElementById("badge-low-stock");
@@ -1871,10 +1862,6 @@
                 class="w-16 sm:w-20 px-2 py-2 rounded-lg border border-slate-300 bg-sky-50/60 text-center font-bold text-sm text-sky-900 focus:ring-2 focus:ring-sky-500 focus:outline-none" />
             </td>
 
-            <td id="stock-avail-${item.id}" class="py-2 px-2 border-r border-slate-200 text-center font-extrabold text-sm text-slate-700 bg-slate-100/70">
-              ${calc.tersedia !== null ? calc.tersedia : '-'}
-            </td>
-
             <td class="py-2 px-1.5 border-r border-slate-200 text-center">
               <input type="number" inputmode="numeric" id="stock-sisa-${item.id}" value="${calc.hasSisa ? calc.sisaNum : ''}" placeholder="0"
                 oninput="onStockInput('${item.id}', 'sisa', this.value)" ${stockEditable ? "" : "disabled"}
@@ -1926,12 +1913,10 @@
 
       const calc = computeStockRow(item);
 
-      const availEl = document.getElementById(`stock-avail-${stockId}`);
       const notifEl = document.getElementById(`stock-notif-${stockId}`);
       const rowEl = document.getElementById(`stock-row-${stockId}`);
       const sisaInputEl = document.getElementById(`stock-sisa-${stockId}`);
 
-      if (availEl) availEl.textContent = calc.tersedia !== null ? calc.tersedia : "-";
       if (notifEl) notifEl.innerHTML = buildStockNotifBadge(calc, item.unit);
 
       if (rowEl) {
@@ -2307,7 +2292,6 @@
         document.getElementById("exp-title").textContent = "STOCK OPNAME KITCHEN";
 
         let shown = 0;
-        let totAvail = 0;
         let lowCount = 0;
         let rowsHtml = "";
 
@@ -2317,7 +2301,6 @@
           if (onlyFilled && !hasAnyInput) return;
 
           shown++;
-          if (calc.tersedia !== null) totAvail += calc.tersedia;
           if (calc.isLowStock) lowCount++;
 
           const badge = calc.isLowStock
@@ -2330,7 +2313,6 @@
               <td style="padding: 6px 10px; font-weight: 700; color: #0f172a; text-transform: capitalize;">${escapeHtml(item.name)} <span style="font-weight: 500; font-size: 10px; color: #64748b;">(${escapeHtml(item.unit)})</span></td>
               <td style="padding: 6px; text-align: center;">${calc.hasAwal ? calc.awalNum : '-'}</td>
               <td style="padding: 6px; text-align: center; color: #0284c7;">${calc.hasTambahan ? '+' + calc.tambahanNum : '-'}</td>
-              <td style="padding: 6px; text-align: center; font-weight: 800; background-color: #f1f5f9;">${calc.tersedia !== null ? calc.tersedia : '-'}</td>
               <td style="padding: 6px; text-align: center; font-weight: 900; ${calc.isLowStock ? 'color: #dc2626;' : ''}">${calc.hasSisa ? calc.sisaNum : '-'}</td>
               <td style="padding: 6px; text-align: center; color: #9f1239; font-weight: 700;">${calc.limitMin}</td>
               <td style="padding: 6px; text-align: center;">${badge}</td>
@@ -2339,7 +2321,7 @@
         });
 
         if (shown === 0) {
-          rowsHtml = `<tr><td colspan="8" style="padding: 18px; text-align: center; color: #94a3b8; font-style: italic;">Belum ada data stock opname terisi.</td></tr>`;
+          rowsHtml = `<tr><td colspan="7" style="padding: 18px; text-align: center; color: #94a3b8; font-style: italic;">Belum ada data stock opname terisi.</td></tr>`;
         }
 
         contentHtml = `
@@ -2350,7 +2332,6 @@
                 <th style="padding: 6px 10px;">Nama Stock</th>
                 <th style="padding: 6px; text-align: center;">Awal</th>
                 <th style="padding: 6px; text-align: center;">+Plus</th>
-                <th style="padding: 6px; text-align: center;">Tersedia</th>
                 <th style="padding: 6px; text-align: center;">Sisa</th>
                 <th style="padding: 6px; text-align: center;">Limit</th>
                 <th style="padding: 6px; text-align: center;">Notifikasi</th>
@@ -2363,7 +2344,6 @@
         footerHtml = `
           <div style="font-weight: 800; font-size: 13px; color: #fbbf24;">RINGKASAN STOCK (${shown} Item)</div>
           <div style="display: flex; gap: 16px; font-size: 12px; align-items: center;">
-            <span>Tersedia: <strong style="color: #38bdf8;">${totAvail}</strong></span>
             <span style="background-color: ${lowCount > 0 ? '#dc2626' : '#059669'}; padding: 3px 10px; border-radius: 6px; font-weight: 900;">
               ${lowCount > 0 ? '⚠️ ' + lowCount + ' Stok Menipis' : '✓ Aman'}
             </span>
@@ -2575,7 +2555,6 @@
             </td>
             <td style="padding: 5px 8px; text-align: center;">${calc.hasAwal ? calc.awalNum : '-'}</td>
             <td style="padding: 5px 8px; text-align: center; color: #0284c7;">${calc.hasTambahan ? '+' + calc.tambahanNum : '-'}</td>
-            <td style="padding: 5px 8px; text-align: center; font-weight: 800; background-color: #f1f5f9;">${calc.tersedia !== null ? calc.tersedia : '-'}</td>
             <td style="padding: 5px 8px; text-align: center; font-weight: 900; ${calc.isLowStock ? 'color: #dc2626;' : ''}">${calc.hasSisa ? calc.sisaNum : '-'}</td>
             <td style="padding: 5px 8px; text-align: center; color: #9f1239; font-weight: 700;">${calc.limitMin}</td>
             <td style="padding: 5px 8px; text-align: center;">${badge}</td>
@@ -2584,7 +2563,7 @@
       });
 
       if (!stockRowsHtml) {
-        stockRowsHtml = `<tr><td colspan="8" style="padding: 12px; text-align: center; color: #94a3b8; font-style: italic; font-size: 12px;">Tidak ada data stock opname terisi.</td></tr>`;
+        stockRowsHtml = `<tr><td colspan="7" style="padding: 12px; text-align: center; color: #94a3b8; font-style: italic; font-size: 12px;">Tidak ada data stock opname terisi.</td></tr>`;
       }
 
       const sectionCHtml = `
@@ -2602,7 +2581,6 @@
                 <th style="padding: 6px 10px;">Nama Stock</th>
                 <th style="padding: 6px 6px; text-align: center; width: 64px;">Awal</th>
                 <th style="padding: 6px 6px; text-align: center; width: 64px;">+Plus</th>
-                <th style="padding: 6px 6px; text-align: center; width: 72px;">Tersedia</th>
                 <th style="padding: 6px 6px; text-align: center; width: 64px;">Sisa</th>
                 <th style="padding: 6px 6px; text-align: center; width: 64px;">Limit Min</th>
                 <th style="padding: 6px 8px; text-align: center; width: 115px;">Notifikasi</th>
@@ -3206,7 +3184,7 @@
         rows.push(["", "TOTAL MENU KELUAR", totP, totS, totP + totS]);
 
         rows.push([], ["STOCK OPNAME KITCHEN"], [
-          "No", "Nama Stock", "Satuan", "Stock Awal", "Tambahan", "Tersedia", "Stock Sisa", "Limit Min", "Notifikasi"
+          "No", "Nama Stock", "Satuan", "Stock Awal", "Tambahan", "Stock Sisa", "Limit Min", "Notifikasi"
         ]);
 
         stockMaster.forEach((item, i) => {
@@ -3217,7 +3195,6 @@
             csvEscape(item.unit),
             calc.hasAwal ? calc.awalNum : "",
             calc.hasTambahan ? calc.tambahanNum : 0,
-            calc.tersedia !== null ? calc.tersedia : "",
             calc.hasSisa ? calc.sisaNum : "",
             calc.limitMin,
             calc.isLowStock ? "STOK MENIPIS" : (calc.hasSisa ? "AMAN" : "")
