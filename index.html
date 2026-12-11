@@ -18,6 +18,8 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <!-- html2canvas v1.4.1 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- jsPDF: menyimpan hasil gambar yang sama ke format PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <!-- Supabase JS v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -376,6 +378,9 @@
         <div class="flex flex-wrap items-center gap-2">
           <button id="btn-export-image" type="button" class="px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs sm:text-sm shadow-2xs transition flex items-center gap-1.5">
             <span>🖼️</span> <span>Download Gambar PNG</span>
+          </button>
+          <button id="btn-export-pdf" type="button" class="px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs sm:text-sm shadow-2xs transition flex items-center gap-1.5">
+            <span>📄</span> <span>Download PDF</span>
           </button>
           <button id="btn-open-image" type="button" class="px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs sm:text-sm shadow-2xs transition flex items-center gap-1.5">
             <span>🔍</span> <span>Buka &amp; Salin Gambar</span>
@@ -2678,7 +2683,7 @@
       previewTab.document.close();
     }
 
-    async function runImageExport({ combined = false, openTab = false, download = true }) {
+    async function runImageExport({ combined = false, openTab = false, download = true, asPdf = false }) {
       if (typeof html2canvas !== "function") {
         showToast("Library html2canvas belum siap.", true);
         return;
@@ -2706,9 +2711,20 @@
         const slug = combined
           ? "Gabungan_3_Bagian"
           : (activeTab === "menu" ? "Menu_Keluar" : (activeTab === "stock" ? "Stock_Opname" : "Order_Supplier"));
-        const fileName = `Scooter_Coffee_${slug}_${currentDate}.png`;
+        const fileName = `Scooter_Coffee_${slug}_${currentDate}.${asPdf ? "pdf" : "png"}`;
 
-        if (download) {
+        if (download && asPdf) {
+          if (!window.jspdf || typeof window.jspdf.jsPDF !== "function") {
+            showToast("Library PDF belum siap. Periksa koneksi internet lalu coba lagi.", true);
+            return;
+          }
+          // Satu halaman PDF dengan rasio dan isi gambar PNG yang identik.
+          const pdfWidth = canvas.width * 0.75;
+          const pdfHeight = canvas.height * 0.75;
+          const pdf = new window.jspdf.jsPDF({ orientation: pdfWidth > pdfHeight ? "landscape" : "portrait", unit: "pt", format: [pdfWidth, pdfHeight], compress: true });
+          pdf.addImage(dataUrl, "PNG", 0, 0, pdfWidth, pdfHeight, undefined, "FAST");
+          pdf.save(fileName);
+        } else if (download) {
           const downloadLink = document.createElement("a");
           downloadLink.href = dataUrl;
           downloadLink.download = fileName;
@@ -2724,7 +2740,7 @@
           openImagePreviewTab(dataUrl, fileName, headingText);
         }
 
-        showToast("✅ Gambar tabel siap!");
+        showToast(asPdf ? "✅ PDF gambar tabel siap!" : "✅ Gambar tabel siap!");
       } catch (err) {
         console.error(err);
         showToast("Gagal mengekspor gambar tabel.", true);
@@ -3118,6 +3134,9 @@
       // Image Export Actions
       document.getElementById("btn-export-image").addEventListener("click", () => {
         runImageExport({ combined: false, openTab: false, download: true });
+      });
+      document.getElementById("btn-export-pdf").addEventListener("click", () => {
+        runImageExport({ combined: false, openTab: false, download: true, asPdf: true });
       });
       document.getElementById("btn-open-image").addEventListener("click", () => {
         runImageExport({ combined: false, openTab: true, download: false });
