@@ -768,13 +768,13 @@
       shiftLockRealtimeChannel = sbClient
         .channel("kitchen-shift-locks-live")
         .on("postgres_changes", { event: "*", schema: "public", table: "kitchen_shift_locks" }, async (payload) => {
-          const row = payload.new || payload.old;
-          if (row && row.work_date) {
-            await pullShiftLocksFromCloud(row.work_date);
-            if (row.work_date === currentDate && activeTab === "menu") renderMenuTab();
-          }
-        })
-        .subscribe();
+  await pullShiftLocksFromCloud(currentDate);
+
+  if (activeTab === "menu") {
+    renderMenuTab();
+  }
+})
+.subscribe();
     }
 
     async function pullShiftLocksFromCloud(dateStr = currentDate) {
