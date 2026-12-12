@@ -787,9 +787,9 @@
         console.warn("Gagal membaca status kunci shift:", error.message);
         return false;
       }
-      const next = { pagi: false, sore: false };
+      const next = { pagi: false, malam: false };
       (data || []).forEach(row => {
-        if (row.shift_name === "pagi" || row.shift_name === "sore") next[row.shift_name] = !!row.is_locked;
+        if (row.shift_name === "pagi" || row.shift_name === "malam") next[row.shift_name] = !!row.is_locked;
       });
       shiftLockCache[dateStr] = next;
       return true;
@@ -949,7 +949,7 @@
       if (isPastSelectedDate()) return false;
       const locks = getShiftLocks();
       if (shift) return !locks[shift];
-      return !(locks.pagi && locks.sore);
+      return !(locks.pagi && locks.malam);
     }
 
     function requireDailyEditPermission(shift = null) {
@@ -1092,9 +1092,9 @@
       const menuTotals = {};
       const rows = logs.map(row => {
         const counts = row.menu_counts || {}; let pagi=0, malam=0;
-        Object.entries(counts).forEach(([name,v])=>{ if(name==="__shiftLocks" || !v || typeof v!=="object") return; const a=Number(v.pagi)||0,b=Number(v.sore)||0; pagi+=a; malam+=b; if(!menuTotals[name]) menuTotals[name]={pagi:0,malam:0,total:0}; menuTotals[name].pagi+=a; menuTotals[name].malam+=b; menuTotals[name].total+=a+b; });
+        Object.entries(counts).forEach(([name,v])=>{ if(name==="__shiftLocks" || !v || typeof v!=="object") return; const a=Number(v.pagi)||0,b=Number(v.malam)||0; pagi+=a; malam+=b; if(!menuTotals[name]) menuTotals[name]={pagi:0,malam:0,total:0}; menuTotals[name].pagi+=a; menuTotals[name].malam+=b; menuTotals[name].total+=a+b; });
         const stock = row.stock_entries || {}; const stockCount=Object.keys(stock).length; const ord=orderMap[row.log_date]||[];
-        return {date:row.log_date,pagi,malam,total:pagi+malam,stockCount,orderCount:ord.length,lockedPagi:lockMap[`${row.log_date}:pagi`] ?? !!counts.__shiftLocks?.pagi,lockedMalam:lockMap[`${row.log_date}:sore`] ?? !!counts.__shiftLocks?.sore,stock,orders:ord};
+        return {date:row.log_date,pagi,malam,total:pagi+malam,stockCount,orderCount:ord.length,lockedPagi:lockMap[`${row.log_date}:pagi`] ?? !!counts.__shiftLocks?.pagi,lockedMalam:lockMap[`${row.log_date}:malam`] ?? !!counts.__shiftLocks?.malam,stock,orders:ord};
       });
       const totalPagi=rows.reduce((a,r)=>a+r.pagi,0), totalMalam=rows.reduce((a,r)=>a+r.malam,0), totalOrders=rows.reduce((a,r)=>a+r.orderCount,0);
       monthlyReportRows = rows;
@@ -1279,39 +1279,39 @@
 
     // Matches 13 Nov 2026 tally counts (Pagi: 46, Sore: 74, Grand Total: 120)
     const SAMPLE_MENU_13_NOV = {
-      "Ayam cabe ijo": { pagi: 4, sore: 5 },
-      "Ayam bakar madu": { pagi: 3, sore: 0 },
-      "Ayam lindas": { pagi: 2, sore: 0 },
-      "Chicken katsu": { pagi: 0, sore: 3 },
-      "Chicken fillet": { pagi: 0, sore: 2 },
-      "Nasi ayam suwir": { pagi: 3, sore: 3 },
-      "Nasi goreng scooter": { pagi: 4, sore: 3 },
-      "Nasi goreng ayam": { pagi: 3, sore: 2 },
-      "Nasi goreng seafood": { pagi: 0, sore: 4 },
-      "Nasi goreng daging": { pagi: 0, sore: 2 },
-      "Indomie goreng": { pagi: 2, sore: 5 },
-      "Indomie rebus": { pagi: 0, sore: 3 },
-      "Curry milk chesse": { pagi: 0, sore: 2 },
-      "Signature mie goreng daging": { pagi: 0, sore: 1 },
-      "Kwetiaw goreng": { pagi: 0, sore: 1 },
-      "Kwetiaw seafood": { pagi: 1, sore: 1 },
-      "Kwetiaw daging": { pagi: 1, sore: 0 },
-      "Soto nusantara": { pagi: 1, sore: 2 },
-      "Spaghetti carbonara": { pagi: 0, sore: 2 },
-      "Platter skut": { pagi: 1, sore: 2 },
-      "Mix platter": { pagi: 2, sore: 7 },
-      "Crispy enoki sauce": { pagi: 1, sore: 1 },
-      "Roti panggang": { pagi: 4, sore: 5 },
-      "Pisang panggang": { pagi: 5, sore: 2 },
-      "Kentang goreng": { pagi: 0, sore: 1 },
-      "Chicken wings": { pagi: 0, sore: 2 },
-      "Chicken wings blackpaper": { pagi: 1, sore: 0 },
-      "Kebab twister": { pagi: 0, sore: 4 },
-      "Kebab smoke beef": { pagi: 1, sore: 4 },
-      "Nasi telur": { pagi: 3, sore: 0 },
-      "Minas": { pagi: 3, sore: 0 },
-      "Mie abah": { pagi: 1, sore: 3 },
-      "Beef blackpaper scramble eeg": { pagi: 0, sore: 2 }
+      "Ayam cabe ijo": { pagi: 4, malam: 5 },
+      "Ayam bakar madu": { pagi: 3, malam: 0 },
+      "Ayam lindas": { pagi: 2, malam: 0 },
+      "Chicken katsu": { pagi: 0, malam: 3 },
+      "Chicken fillet": { pagi: 0, malam: 2 },
+      "Nasi ayam suwir": { pagi: 3, malam: 3 },
+      "Nasi goreng scooter": { pagi: 4, malam: 3 },
+      "Nasi goreng ayam": { pagi: 3, malam: 2 },
+      "Nasi goreng seafood": { pagi: 0, malam: 4 },
+      "Nasi goreng daging": { pagi: 0, malam: 2 },
+      "Indomie goreng": { pagi: 2, malam: 5 },
+      "Indomie rebus": { pagi: 0, malam: 3 },
+      "Curry milk chesse": { pagi: 0, malam: 2 },
+      "Signature mie goreng daging": { pagi: 0, malam: 1 },
+      "Kwetiaw goreng": { pagi: 0, malam: 1 },
+      "Kwetiaw seafood": { pagi: 1, malam: 1 },
+      "Kwetiaw daging": { pagi: 1, malam: 0 },
+      "Soto nusantara": { pagi: 1, malam: 2 },
+      "Spaghetti carbonara": { pagi: 0, malam: 2 },
+      "Platter skut": { pagi: 1, malam: 2 },
+      "Mix platter": { pagi: 2, malam: 7 },
+      "Crispy enoki sauce": { pagi: 1, malam: 1 },
+      "Roti panggang": { pagi: 4, malam: 5 },
+      "Pisang panggang": { pagi: 5, malam: 2 },
+      "Kentang goreng": { pagi: 0, malam: 1 },
+      "Chicken wings": { pagi: 0, malam: 2 },
+      "Chicken wings blackpaper": { pagi: 1, malam: 0 },
+      "Kebab twister": { pagi: 0, malam: 4 },
+      "Kebab smoke beef": { pagi: 1, malam: 4 },
+      "Nasi telur": { pagi: 3, malam: 0 },
+      "Minas": { pagi: 3, malam: 0 },
+      "Mie abah": { pagi: 1, malam: 3 },
+      "Beef blackpaper scramble eeg": { pagi: 0, malam: 2 }
     };
 
     const INITIAL_STOCK_MASTER = [
@@ -1674,14 +1674,14 @@
 
     function getShiftLocks() {
       const cached = shiftLockCache[currentDate];
-      if (cached) return { pagi: !!cached.pagi, sore: !!cached.sore };
+      if (cached) return { pagi: !!cached.pagi, malam: !!cached.sore };
       // Kompatibilitas baca data lokal versi lama; sumber utama tetap tabel Supabase terpisah.
       const meta = dayData.menuCounts && dayData.menuCounts.__shiftLocks;
-      return { pagi: !!meta?.pagi, sore: !!meta?.sore };
+      return { pagi: !!meta?.pagi, malam: !!meta?.malam };
     }
 
     function setShiftLockState(shift, locked) {
-      if (!shiftLockCache[currentDate]) shiftLockCache[currentDate] = { pagi: false, sore: false };
+      if (!shiftLockCache[currentDate]) shiftLockCache[currentDate] = { pagi: false, malam: false };
       shiftLockCache[currentDate][shift] = !!locked;
     }
 
@@ -1716,10 +1716,10 @@
         return;
       }
       if (!dayData.menuCounts[name]) {
-        dayData.menuCounts[name] = { pagi: 0, sore: 0 };
+        dayData.menuCounts[name] = { pagi: 0, malam: 0 };
       }
       dayData.menuCounts[name][shift] = Math.max(0, (dayData.menuCounts[name][shift] || 0) + delta);
-      if (dayData.menuCounts[name].pagi === 0 && dayData.menuCounts[name].sore === 0) {
+      if (dayData.menuCounts[name].pagi === 0 && dayData.menuCounts[name].malam === 0) {
         delete dayData.menuCounts[name];
       }
       saveDayData();
@@ -1731,17 +1731,17 @@
       const pagiBtn = document.getElementById("btn-save-shift-pagi");
       const malamBtn = document.getElementById("btn-save-shift-malam");
       const canPagi = canEditDailyData("pagi");
-      const canMalam = canEditDailyData("sore");
+      const canMalam = canEditDailyData("malam");
       if (pagiBtn) { pagiBtn.disabled = !canPagi || (locks.pagi && !kitchenAdminAuthenticated); pagiBtn.textContent = locks.pagi ? (kitchenAdminAuthenticated ? "🔓 Admin: Buka Kunci Pagi" : "🔒 Shift Pagi Terkunci") : "☁ Simpan Shift Pagi"; pagiBtn.classList.toggle("opacity-60", pagiBtn.disabled); }
-      if (malamBtn) { malamBtn.disabled = !canMalam || (locks.sore && !kitchenAdminAuthenticated); malamBtn.textContent = locks.sore ? (kitchenAdminAuthenticated ? "🔓 Admin: Buka Kunci Malam" : "🔒 Shift Malam Terkunci") : "☁ Simpan Shift Malam"; malamBtn.classList.toggle("opacity-60", malamBtn.disabled); }
+      if (malamBtn) { malamBtn.disabled = !canMalam || (locks.malam && !kitchenAdminAuthenticated); malamBtn.textContent = locks.malam ? (kitchenAdminAuthenticated ? "🔓 Admin: Buka Kunci Malam" : "🔒 Shift Malam Terkunci") : "☁ Simpan Shift Malam"; malamBtn.classList.toggle("opacity-60", malamBtn.disabled); }
       const lockStatus = document.getElementById("shift-lock-status");
-      if (lockStatus) lockStatus.textContent = `${isPastSelectedDate() ? "TANGGAL LAMPAU — hanya admin dapat mengedit. " : ""}Shift Pagi: ${locks.pagi ? "TERKUNCI" : "Terbuka"}  •  Shift Malam: ${locks.sore ? "TERKUNCI" : "Terbuka"}${kitchenAdminAuthenticated ? " • MODE ADMIN AKTIF" : " • Edit data terkunci memerlukan admin"}.`;
+      if (lockStatus) lockStatus.textContent = `${isPastSelectedDate() ? "TANGGAL LAMPAU — hanya admin dapat mengedit. " : ""}Shift Pagi: ${locks.pagi ? "TERKUNCI" : "Terbuka"}  •  Shift Malam: ${locks.malam ? "TERKUNCI" : "Terbuka"}${kitchenAdminAuthenticated ? " • MODE ADMIN AKTIF" : " • Edit data terkunci memerlukan admin"}.`;
       let totPagi = 0;
       let totSore = 0;
       masterMenus.forEach((m) => {
-        const rec = dayData.menuCounts[m] || { pagi: 0, sore: 0 };
+        const rec = dayData.menuCounts[m] || { pagi: 0, malam: 0 };
         totPagi += rec.pagi || 0;
-        totSore += rec.sore || 0;
+        totSore += rec.malam || 0;
       });
       const grand = totPagi + totSore;
 
@@ -1754,9 +1754,9 @@
       const rows = [];
 
       masterMenus.forEach((menu, idx) => {
-        const rec = dayData.menuCounts[menu] || { pagi: 0, sore: 0 };
+        const rec = dayData.menuCounts[menu] || { pagi: 0, malam: 0 };
         const p = rec.pagi || 0;
-        const s = rec.sore || 0;
+        const s = rec.malam || 0;
         const tot = p + s;
 
         if (q && !menu.toLowerCase().includes(q)) return;
@@ -1784,14 +1784,14 @@
             </td>
             <td class="py-2 px-2 sm:px-3 border-r border-slate-200">
               <div class="flex items-center justify-between gap-2 bg-amber-50/70 border border-amber-100 rounded-xl p-1.5">
-                <div onclick="adjustMenuTally('${enc}', 'sore', 1)" title="${locks.sore ? 'Shift Malam terkunci' : 'Ketuk untuk +1 Malam'}"
+                <div onclick="adjustMenuTally('${enc}', 'malam', 1)" title="${locks.malam ? 'Shift Malam terkunci' : 'Ketuk untuk +1 Malam'}"
                   class="tally-tap flex-1 min-h-[34px] flex items-center justify-between gap-2 px-2 py-1 rounded-lg ${!canMalam ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer active:scale-[0.99]'}">
                   ${buildTallySVG(s)}
                   <span class="text-xs font-extrabold ${s > 0 ? 'bg-amber-600 text-white' : 'bg-slate-200 text-slate-500'} px-2 py-0.5 rounded-md min-w-[24px] text-center">${s}</span>
                 </div>
                 <div class="no-print flex items-center gap-1 shrink-0">
-                  <button type="button" ${!canMalam ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'sore', -1)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-300 font-extrabold text-base flex items-center justify-center disabled:opacity-40">−</button>
-                  <button type="button" ${!canMalam ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'sore', 1)" class="w-10 h-9 sm:w-11 sm:h-10 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-base flex items-center justify-center disabled:opacity-40">+1</button>
+                  <button type="button" ${!canMalam ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'malam', -1)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-300 font-extrabold text-base flex items-center justify-center disabled:opacity-40">−</button>
+                  <button type="button" ${!canMalam ? 'disabled' : ''} onclick="adjustMenuTally('${enc}', 'malam', 1)" class="w-10 h-9 sm:w-11 sm:h-10 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-base flex items-center justify-center disabled:opacity-40">+1</button>
                 </div>
               </div>
             </td>
@@ -2342,9 +2342,9 @@
         let rowsHtml = "";
 
         masterMenus.forEach((menu) => {
-          const rec = dayData.menuCounts[menu] || { pagi: 0, sore: 0 };
+          const rec = dayData.menuCounts[menu] || { pagi: 0, malam: 0 };
           const p = rec.pagi || 0;
-          const s = rec.sore || 0;
+          const s = rec.malam || 0;
           const tot = p + s;
 
           if (onlyFilled && tot === 0) return;
@@ -2375,7 +2375,7 @@
                 <th style="padding: 8px; text-align: center; width: 44px;">No</th>
                 <th style="padding: 8px 12px;">Nama Menu</th>
                 <th style="padding: 8px 12px; text-align: center; width: 95px;">Pagi</th>
-                <th style="padding: 8px 12px; text-align: center; width: 95px;">Sore</th>
+                <th style="padding: 8px 12px; text-align: center; width: 95px;">Malam</th>
                 <th style="padding: 8px 12px; text-align: center; width: 95px; background-color: #0f172a;">Total</th>
               </tr>
             </thead>
@@ -2387,7 +2387,7 @@
           <div style="font-weight: 800; font-size: 13px; color: #fbbf24;">TOTAL MENU KELUAR (${shown} Item)</div>
           <div style="display: flex; gap: 16px; font-size: 13px; align-items: center;">
             <span>Pagi: <strong style="color: #38bdf8;">${totPagi}</strong></span>
-            <span>Sore: <strong style="color: #fbbf24;">${totSore}</strong></span>
+            <span>Malam: <strong style="color: #fbbf24;">${totSore}</strong></span>
             <span style="background-color: #059669; padding: 3px 10px; border-radius: 6px; font-weight: 900;">Grand Total: ${totPagi + totSore}</span>
           </div>
         `;
@@ -2526,9 +2526,9 @@
       let menuRowsHtml = "";
 
       masterMenus.forEach((menu) => {
-        const rec = dayData.menuCounts[menu] || { pagi: 0, sore: 0 };
+        const rec = dayData.menuCounts[menu] || { pagi: 0, malam: 0 };
         const p = rec.pagi || 0;
-        const s = rec.sore || 0;
+        const s = rec.malam || 0;
         const tot = p + s;
 
         if (onlyFilled && tot === 0) return;
@@ -2556,7 +2556,7 @@
         <div style="margin-bottom: 18px; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden;">
           <div style="background-color: #0f172a; color: #ffffff; padding: 8px 12px; font-size: 12px; font-weight: 900; display: flex; justify-content: space-between; align-items: center;">
             <span>A. LIST MENU KELUAR KITCHEN</span>
-            <span style="color: #fbbf24; font-size: 11px;">Pagi: ${totPagi} &bull; Sore: ${totSore} &bull; Total: ${totPagi + totSore}</span>
+            <span style="color: #fbbf24; font-size: 11px;">Pagi: ${totPagi} &bull; Malam: ${totSore} &bull; Total: ${totPagi + totSore}</span>
           </div>
           <table style="width: 100%; border-collapse: collapse; text-align: left;">
             <thead>
@@ -2564,7 +2564,7 @@
                 <th style="padding: 6px 8px; text-align: center; width: 42px;">No</th>
                 <th style="padding: 6px 10px;">Nama Menu</th>
                 <th style="padding: 6px 10px; text-align: center; width: 85px;">Pagi</th>
-                <th style="padding: 6px 10px; text-align: center; width: 85px;">Sore</th>
+                <th style="padding: 6px 10px; text-align: center; width: 85px;">Malam</th>
                 <th style="padding: 6px 10px; text-align: center; width: 85px; background-color: #0f172a;">Total</th>
               </tr>
             </thead>
@@ -2859,7 +2859,7 @@
       document.getElementById("admin-reset-all").addEventListener("click", async () => { await resetAllNumbersForSelectedDay(); closeKitchenAdmin(); });
       document.getElementById("admin-delete-month").addEventListener("click", async () => { await deleteSelectedMonthData(); closeKitchenAdmin(); });
       document.getElementById("admin-unlock-pagi").addEventListener("click", async () => { await adminUnlockShift("pagi"); });
-      document.getElementById("admin-unlock-malam").addEventListener("click", async () => { await adminUnlockShift("sore"); });
+      document.getElementById("admin-unlock-malam").addEventListener("click", async () => { await adminUnlockShift("malam"); });
       document.getElementById("admin-stock-date-open").addEventListener("click", adminOpenStockDate);
       document.getElementById("admin-month-report").addEventListener("click", openMonthlyReport);
       document.getElementById("admin-logout").addEventListener("click", logoutKitchenAdmin);
@@ -2872,8 +2872,8 @@
         else saveAndLockShift("pagi");
       });
       document.getElementById("btn-save-shift-malam").addEventListener("click", () => {
-        if (kitchenAdminAuthenticated && getShiftLocks().sore) adminUnlockShift("sore");
-        else saveAndLockShift("sore");
+        if (kitchenAdminAuthenticated && getShiftLocks().sore) adminUnlockShift("malam");
+        else saveAndLockShift("malam");
       });
       document.getElementById("tab-menu").addEventListener("click", () => switchTab("menu"));
       document.getElementById("tab-stock").addEventListener("click", () => switchTab("stock"));
@@ -3255,8 +3255,8 @@
           let totP = 0, totS = 0;
           const lines = [];
           masterMenus.forEach((m) => {
-            const rec = dayData.menuCounts[m] || { pagi: 0, sore: 0 };
-            const p = rec.pagi || 0, s = rec.sore || 0, tot = p + s;
+            const rec = dayData.menuCounts[m] || { pagi: 0, malam: 0 };
+            const p = rec.pagi || 0, s = rec.malam || 0, tot = p + s;
             totP += p; totS += s;
             if (tot > 0) lines.push(`• ${m}: *${tot}* (Pagi: ${p}, Malam: ${s})`);
           });
@@ -3294,13 +3294,13 @@
           [`Tanggal: ${formatDateIndo(currentDate)}`],
           [],
           ["LIST MENU KELUAR KITCHEN"],
-          ["No", "Nama Menu", "Pagi", "Sore", "Total"]
+          ["No", "Nama Menu", "Pagi", "Malam", "Total"]
         ];
 
         let totP = 0, totS = 0;
         masterMenus.forEach((m, i) => {
-          const rec = dayData.menuCounts[m] || { pagi: 0, sore: 0 };
-          const p = rec.pagi || 0, s = rec.sore || 0;
+          const rec = dayData.menuCounts[m] || { pagi: 0, malam: 0 };
+          const p = rec.pagi || 0, s = rec.malam || 0;
           totP += p; totS += s;
           rows.push([i + 1, csvEscape(m), p, s, p + s]);
         });
